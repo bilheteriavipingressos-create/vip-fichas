@@ -1,4 +1,4 @@
-# VIP Fichas 1.11
+# VIP Fichas 1.12
 
 Sistema de venda de fichas virtuais de cerveja e outras bebidas para bar
 com bastante movimento. O cliente entra no catálogo, coloca as fichas no
@@ -13,7 +13,7 @@ baixar o saldo (retirada parcial permitida).
 | `index.html` | Sistema completo (Painel, Catálogo, Caixa, Barman, Bebidas, Categorias, Estoque, Clientes, Pedidos/Carteiras, Resgates, Relatórios, Usuários, Configurações). Pronto para GitHub Pages. |
 | `catalogo.html` | Catálogo público do cliente (mesma base, modo cliente: sem Admin/Barman). Publicado em https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html (sistema em https://bilheteriavipingressos-create.github.io/vip-fichas/) |
 | `firestore.rules` | Regras de segurança do Firestore (também copiáveis em Configurações → Banco de dados Firestore). |
-| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.11 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
+| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.12 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
 
 ## Como funciona
 
@@ -47,6 +47,28 @@ baixar o saldo (retirada parcial permitida).
   liberações fechadas por padrão. Caixa com total sempre visível numa
   barra fixa, catálogo com cards/preço/Adicionar grandes e carrinho
   fixo legível, Painel com números grandes primeiro.
+
+- **Acesso rápido e foto da bebida (1.12):** no celular, uma barra
+  fixa no rodapé leva direto para **Painel, Caixa, Barman e Pedidos**
+  (só as telas que o cargo do operador pode abrir; o botão **Mais**
+  abre o menu lateral completo, que continua agrupado e recolhível).
+  No computador ela não aparece, porque o menu lateral já dá o acesso.
+  A **foto de cada bebida** é cadastrada em **Bebidas → Editar (ou Nova
+  bebida) → Adicionar foto**: área tracejada grande para escolher da
+  galeria ou tirar foto (com prévia e botão Remover foto), ou colar o
+  link (URL) de uma imagem. A foto é comprimida no próprio aparelho
+  para uma miniatura leve (até 320px, JPEG) antes de salvar na base de
+  dados, e sincroniza para o catálogo público. Com a foto cadastrada,
+  ela aparece automaticamente — buscando a foto atual da bebida na
+  base, sem cópia dentro de cada pedido — nos **cards do catálogo e do
+  Caixa**, no resumo da venda e do checkout, nos **Pedidos** (cards
+  limpos com foto + nome + quantidade/saldo em destaque), nas
+  **Saídas** (Resgates e Últimas liberações do Barman), na caixa de
+  diálogo **Itens do cliente**, nas carteiras do Barman e do cliente,
+  na fila de preparo, nos últimos pedidos e bebidas mais vendidas do
+  Painel, no histórico do cliente, no estoque e nas movimentações, e
+  nos relatórios por bebida. Bebida sem foto continua com o ícone SVG,
+  e item já retirado mostra a foto esmaecida com o selo Retirado.
 
 - **Cliente:** categorias, busca, cards com foto/ícone, preço e selo
   ESGOTADO, carrinho, checkout (nome, WhatsApp, mesa, CPF opcional),
@@ -210,9 +232,12 @@ repositório, em arquivo local protegido).
   normal do Barman, código de 6 dígitos e busca por nome, com bip de
   leitura nos dois modos) foi publicada e verificada no ar em
   2026-12-15. A versão 1.11 (layout acessível em todo o sistema e aba
-  Barman despoluída, sem mudar regras) está pronta localmente
-  (sistema, catálogo e APK) aguardando republicação pelo agente
-  principal.
+  Barman despoluída, sem mudar regras) foi publicada e verificada no
+  ar em 2026-12-15. A versão 1.12 (barra de acesso rápido no rodapé do
+  celular respeitando permissões, Pedidos e Saídas em cards limpos e
+  foto da bebida da base de dados em pedidos, saídas e demais listas)
+  está pronta localmente (sistema, catálogo e APK) aguardando
+  republicação pelo agente principal.
 - Em produção desde 2026-12-15: Firestore `vipfichas-990f4` criado,
   Authentication e-mail/senha ativo, domínio autorizado, regras
   publicadas, administrador criado e dados migrados (catálogo público
