@@ -1,4 +1,4 @@
-# VIP Fichas 1.7
+# VIP Fichas 1.8
 
 Sistema de venda de fichas virtuais de cerveja e outras bebidas para bar
 com bastante movimento. O cliente entra no catálogo, coloca as fichas no
@@ -13,7 +13,7 @@ baixar o saldo (retirada parcial permitida).
 | `index.html` | Sistema completo (Painel, Catálogo, Caixa, Barman, Bebidas, Categorias, Estoque, Clientes, Pedidos/Carteiras, Resgates, Relatórios, Usuários, Configurações). Pronto para GitHub Pages. |
 | `catalogo.html` | Catálogo público do cliente (mesma base, modo cliente: sem Admin/Barman). Publicado em https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html (sistema em https://bilheteriavipingressos-create.github.io/vip-fichas/) |
 | `firestore.rules` | Regras de segurança do Firestore (também copiáveis em Configurações → Banco de dados Firestore). |
-| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.7 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
+| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.8 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
 
 ## Como funciona
 
@@ -49,16 +49,23 @@ baixar o saldo (retirada parcial permitida).
 - **Barman:** leitura do QR pela câmera, código manual, busca por
   cliente/código, saldo, liberação parcial/total com transação, sem saldo
   negativo nem baixa duplicada, beep/vibração e últimas liberações.
-- **Modo Balcão Rápido (1.5):** interruptor na tela do Barman (preferência
-  lembrada no aparelho). Ligado, a câmera fica aberta continuamente e ao
-  ler o QR (ou digitar o código de 6 dígitos) libera **automaticamente 1
-  bebida pronta** de maior saldo (cerveja primeiro), com tela verde
-  grande, bip e vibração, voltando sozinho para a câmera; barra por 10s
-  com **+1**, **Desfazer** (estorno registrado nos resgates) e **Ver
-  saldo**. Mesmo QR relido em menos de 3s não libera outra; depois disso,
-  mostrar de novo libera outra. Sem saldo/não pago/vencido/inválido: tela
-  vermelha com o motivo, sem baixar nada. O modo manual continua ao
-  desligar o interruptor.
+- **Modo Balcão Rápido (1.5, confirmação na 1.8):** interruptor na tela
+  do Barman (preferência lembrada no aparelho). Ligado, a câmera fica
+  aberta continuamente e ao ler o QR (ou digitar o código de 6 dígitos)
+  abre o **aviso do pedido** — cliente, código, 1 bebida pronta de maior
+  saldo (cerveja primeiro) e saldo atual → depois da liberação. O aviso
+  **fica na tela, sem sumir sozinho e com a câmera pausada**, até o
+  atendente tocar em **Liberar** (só aí baixa 1 ficha, com tela verde,
+  bip e vibração, voltando para a câmera; barra por 10s com **+1**,
+  **Desfazer** e **Ver saldo**) ou em **Cancelar** (fecha sem baixar
+  nada e **não cancela o pedido do cliente**; mostrar o QR de novo
+  reabre o aviso). Leitura repetida com o aviso aberto não empilha nem
+  libera; mesmo QR relido em menos de 3s **depois de liberar** não
+  baixa outra. Sem saldo/não pago/vencido/inválido ou só drink: aviso
+  fixo com o motivo (e **Mandar para a fila** no drink), até tocar em
+  Cancelar. Drink junto com cerveja pode ir para a fila pelo botão do
+  próprio aviso, sem fechá-lo. O modo manual continua ao desligar o
+  interruptor.
 - **Cerveja x drink (1.5):** bebida e categoria têm o campo **Precisa
   preparar** (padrão: Drinks/Destilados sim; Cervejas/Sem álcool/Combos
   não; dados antigos usam o padrão da categoria). O Balcão Rápido nunca
@@ -157,8 +164,9 @@ repositório, em arquivo local protegido).
   verificada no ar em 2026-12-15, assim como a 1.4 (ícones SVG e
   simplificação) e a 1.5 (Balcão Rápido, fila de preparo, carteira em
   tela cheia e menu recolhível), a 1.6 (item zerado sem botões e no fim
-  da carteira). A versão 1.7 (pedidos e liberações mais recentes no
-  topo) está pronta localmente (sistema, catálogo e APK) aguardando
+  da carteira) e a 1.7 (pedidos e liberações mais recentes no topo).
+  A versão 1.8 (Balcão Rápido com aviso fixo de confirmação: Liberar ou
+  Cancelar) está pronta localmente (sistema, catálogo e APK) aguardando
   republicação pelo agente principal.
 - Em produção desde 2026-12-15: Firestore `vipfichas-990f4` criado,
   Authentication e-mail/senha ativo, domínio autorizado, regras

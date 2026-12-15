@@ -129,6 +129,11 @@ body.light h2 .ic,body.light h3 .ic,body.light .drink .photo .ic,body.light .thu
 .fastscreen.ok{background:linear-gradient(160deg,#16a34a,#15803d)}
 .fastscreen.err{background:linear-gradient(160deg,#dc2626,#b91c1c)}
 .fastscreen.warn{background:linear-gradient(160deg,#d97706,#b45309)}
+.fastscreen.confirm{background:linear-gradient(160deg,#f26a0a,#c24e00)}
+.fastscreen .note{font-size:15px;opacity:.94;margin-top:10px;line-height:1.35}
+.fastbtns .btn.liberar{background:#16a34a;border-color:#fff;font-weight:800}
+.fastbtns .btn.cancelar{background:rgba(185,28,28,.88);border-color:#fff;font-weight:800}
+.fastbtns .btn:disabled{opacity:.55}
 .fastscreen .big{font-size:34px;font-weight:800;line-height:1.15}
 .fastscreen .saldo{font-size:24px;font-weight:700;margin-top:8px}
 .fastscreen .who{font-size:18px;opacity:.92;margin-top:4px}
@@ -150,14 +155,14 @@ body.light h2 .ic,body.light h3 .ic,body.light .drink .photo .ic,body.light .thu
 <div id="toast" role="status"></div>
 <script>
 "use strict";
-/* VIP Fichas 1.7 — fichas virtuais de bebidas: catálogo do cliente,
+/* VIP Fichas 1.8 — fichas virtuais de bebidas: catálogo do cliente,
    Pix por QR Code na tela, QR carteira com saldo, barman, caixa e
    backend completo. Firebase do projeto vipfichas-990f4 já embutido
    como padrão (configuração pública, não é senha): sistema e catálogo
    abrem ligados a ele. Se banco/Auth/regras ainda não estiverem
    prontos no console, o sistema orienta os passos e mantém o modo
    local de teste acessível, sem prender o operador fora. */
-var VIP_VERSION="1.7";
+var VIP_VERSION="1.8";
 var DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyByYvO4Zuao_GTEPoAWpWZE83Ji1FQPDEA",authDomain:"vipfichas-990f4.firebaseapp.com",projectId:"vipfichas-990f4",storageBucket:"vipfichas-990f4.firebasestorage.app",messagingSenderId:"551415446693",appId:"1:551415446693:web:5a001557b6a9426122a14c"};
 var DEFAULT_FIREBASE_CONFIG_TEXT=JSON.stringify(DEFAULT_FIREBASE_CONFIG,null,2);
 var DEFAULT_CATALOG_URL="https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html";
@@ -255,8 +260,9 @@ function openHelp(){
     +'<li>Confirme e entregue o QR Code (impresso ou na tela).</li></ol>'
     +'<p class="small muted">No Pix, mostre o QR Code na tela e só confirme depois de ver o pagamento recebido.</p>'
     +'<h3>'+icon("drink")+' Barman — liberar bebida</h3><ol>'
-    +'<li>Ligue o <b>Modo Balcão Rápido</b>: a câmera fica aberta e, ao ler o QR do cliente, libera 1 bebida pronta na hora. Mostrou de novo, libera outra.</li>'
-    +'<li>Errou? Toque em <b>Desfazer</b> na barra verde. Quer mais uma? Toque em <b>+1</b>.</li>'
+    +'<li>Ligue o <b>Modo Balcão Rápido</b>: a câmera fica aberta e, ao ler o QR do cliente, abre o aviso do pedido na tela. Nada é liberado ainda.</li>'
+    +'<li>Confira cliente, bebida e saldo e toque em <b>Liberar</b> para baixar 1 ficha. Se não for liberar agora, toque em <b>Cancelar</b> — isso não cancela o pedido do cliente.</li>'
+    +'<li>Errou depois de liberar? Toque em <b>Desfazer</b> na barra verde. Quer mais uma? Toque em <b>+1</b>.</li>'
     +'<li>Drink que precisa preparar vai para a <b>fila de preparo</b>: quando ficar pronto, toque em <b>Pronto — entregar</b>.</li></ol>'
     +'<p class="small muted">Sem o modo rápido: toque em Ler QR Code (ou digite o código de 6 dígitos), confira o saldo, toque em + e em Liberar.</p>'
     +'<h3>'+icon("carrinho")+' Cliente — comprar pelo catálogo</h3><ol>'
@@ -1326,31 +1332,57 @@ function removePrepUi(token,entryId){
 function fastToggleHtml(){
   return '<button class="toggle '+(ui.fastMode?"on":"")+'" onclick="toggleFastMode()" aria-pressed="'+(ui.fastMode?"true":"false")+'">'
     +'<span class="track"></span><span class="grow"><b>Modo Balcão Rápido '+(ui.fastMode?"ligado":"desligado")+'</b>'
-    +'<span class="sub">'+(ui.fastMode?"Câmera aberta: leu o QR, liberou 1 bebida pronta.":"Ligue para liberar cerveja só mostrando o QR, sem tocar em nada.")+'</span></span>'
+    +'<span class="sub">'+(ui.fastMode?"Câmera aberta: leu o QR, abre o aviso para você conferir e tocar em Liberar.":"Ligue para ler o QR e confirmar a liberação na tela, sem buscar o cliente.")+'</span></span>'
     +icon("qr")+'</button>';
+}
+function fastDrinkBtns(f){
+  if(!f.drinks||!f.drinks.length)return "";
+  return '<div class="fastbtns">'+f.drinks.map(function(d){
+    return '<button class="btn" '+(f.queueBusy?"disabled":"")+' onclick="fastQueueDrink(\''+f.token+'\',\''+d.drinkId+'\')">'+icon("drink")+' Mandar drink para a fila: '+d.qty+'x '+esc(d.name)+'</button>'}).join("")+'</div>';
 }
 function fastScreenHtml(){
   var f=ui.fastScreen;if(!f)return "";
+  if(f.kind==="confirm"){
+    return '<div class="fastscreen confirm" role="alertdialog" aria-label="Liberar bebida?"><div class="big">'+icon("ticket")+' Liberar bebida?</div>'
+      +'<div class="who"><b>'+esc(f.clientName)+'</b>'+(f.code?' · código '+esc(f.code):"")+'</div>'
+      +'<div class="big" style="margin-top:10px">1x '+esc(f.drinkName)+'</div>'
+      +'<div class="saldo">Saldo: '+f.saldo+' &rarr; '+(f.saldo-1)+' ficha(s)</div>'
+      +(f.itemSaldo!==f.saldo?'<div class="who">Saldo de '+esc(f.drinkName)+': '+f.itemSaldo+' &rarr; '+(f.itemSaldo-1)+'</div>':"")
+      +(f.drinks&&f.drinks.length?'<div class="who" style="margin-top:10px">Ele também tem '+f.drinks.map(function(d){return d.qty+"x "+esc(d.name)}).join(", ")+' para preparar.</div>':"")
+      +fastDrinkBtns(f)
+      +'<div class="note">O aviso fica na tela até você tocar em Liberar ou Cancelar. Cancelar não cancela o pedido do cliente — só não libera agora.</div>'
+      +'<div class="fastbtns">'
+      +'<button class="btn liberar" '+(f.busy?"disabled":"")+' onclick="fastConfirmRelease()">'+icon("check")+' '+(f.busy?"Liberando...":"Liberar")+'</button>'
+      +'<button class="btn cancelar" '+(f.busy?"disabled":"")+' onclick="fastCancel()">'+icon("fechar")+' Cancelar</button>'
+      +'</div></div>';
+  }
   if(f.kind==="ok"){
     return '<div class="fastscreen ok" onclick="fastDismiss()"><div class="big">'+icon("checkCirculo")+' Liberado!</div>'
       +'<div class="big">1x '+esc(f.drinkName)+'</div>'
       +'<div class="who">'+esc(f.clientName)+'</div>'
       +'<div class="saldo">Saldo: '+f.saldo+' ficha(s)</div>'
       +(f.drinks&&f.drinks.length?'<div class="who" style="margin-top:10px">Ele também tem '+f.drinks.map(function(d){return d.qty+"x "+esc(d.name)}).join(", ")+' para preparar.</div>'
-        +'<div class="fastbtns" onclick="event.stopPropagation()">'+f.drinks.map(function(d){return '<button class="btn" onclick="fastQueueDrink(\''+f.token+'\',\''+d.drinkId+'\')">'+icon("drink")+' Mandar '+esc(d.name)+' para a fila</button>'}).join("")+'</div>':"")
+        +'<div onclick="event.stopPropagation()">'+fastDrinkBtns(f)+'</div>':"")
       +'</div>';
   }
   if(f.kind==="drink"){
     return '<div class="fastscreen warn"><div class="big">'+icon("drink")+' Drink para preparar</div>'
-      +'<div class="who">'+esc(f.clientName)+' — saldo: '+f.saldo+' ficha(s)</div>'
-      +'<div class="who">'+f.drinks.map(function(d){return d.qty+"x "+esc(d.name)}).join(", ")+'</div>'
-      +'<div class="fastbtns">'+f.drinks.map(function(d){return '<button class="btn" onclick="fastQueueDrink(\''+f.token+'\',\''+d.drinkId+'\')">'+icon("drink")+' Mandar '+esc(d.name)+' para a fila</button>'}).join("")
+      +'<div class="who"><b>'+esc(f.clientName)+'</b>'+(f.code?' · código '+esc(f.code):"")+' — saldo: '+f.saldo+' ficha(s)</div>'
+      +(f.drinks&&f.drinks.length
+        ?'<div class="who">'+f.drinks.map(function(d){return d.qty+"x "+esc(d.name)}).join(", ")+'</div>'+fastDrinkBtns(f)
+        :'<div class="who">O drink já está na fila de preparo.</div>')
+      +'<div class="note">O aviso fica na tela até você tocar em Cancelar. Cancelar não cancela o pedido do cliente.</div>'
+      +'<div class="fastbtns">'
       +'<button class="btn" onclick="fastViewBalance(\''+f.token+'\')">Ver saldo</button>'
-      +'<button class="btn" onclick="fastDismiss()">Voltar para a câmera</button></div></div>';
+      +'<button class="btn cancelar" onclick="fastCancel()">'+icon("fechar")+' Cancelar</button></div></div>';
   }
-  return '<div class="fastscreen err" onclick="fastDismiss()"><div class="big">'+icon("alerta")+' Não liberou</div>'
+  return '<div class="fastscreen err"><div class="big">'+icon("alerta")+' Não liberou</div>'
     +'<div class="saldo">'+esc(f.message)+'</div>'
-    +(f.clientName?'<div class="who">'+esc(f.clientName)+'</div>':"")+'</div>';
+    +(f.clientName?'<div class="who">'+esc(f.clientName)+(f.code?' · código '+esc(f.code):"")+'</div>':"")
+    +'<div class="note">Nada foi baixado. O aviso fica na tela até você tocar em Cancelar.</div>'
+    +'<div class="fastbtns">'
+    +(f.token?'<button class="btn" onclick="fastViewBalance(\''+f.token+'\')">Ver saldo</button>':"")
+    +'<button class="btn cancelar" onclick="fastCancel()">'+icon("fechar")+' Cancelar</button></div></div>';
 }
 function fastBarHtml(){
   var f=ui.fastLast;
@@ -1369,13 +1401,13 @@ function viewBarman(){
     +(fast&&ui.fastPaused?'<div style="height:12px"></div><button class="btn primary big" onclick="fastResume()">'+icon("camera")+' Voltar ao Balcão Rápido (câmera)</button>':"")
     +fastScreenHtml()
     +(fast&&!ui.fastPaused&&!ui.fastScreen?fastBarHtml():"")
-    +(!fast||!ui.fastPaused?'<div style="height:12px"></div>'
+    +((!fast||!ui.fastPaused)&&!ui.fastScreen?'<div style="height:12px"></div>'
       +(fast?'<div id="scanner-slot"></div><div id="scanner" style="display:none"></div>'
             :'<button class="btn primary big" onclick="startScanner()">'+icon("camera")+' Ler QR Code do cliente</button><div id="scanner" style="display:none;margin-top:12px"></div>'
               +'<div class="center" style="margin-top:8px"><button class="btn small ghost" onclick="stopScanner();render()">Parar câmera</button></div>')
-      +'<div class="field" style="margin-top:12px"><label>'+(fast?"Ou digite o código de 6 dígitos (libera na hora)":"Sem câmera? Digite o código de 6 dígitos")+'</label><input id="bm-code" class="biginput" inputmode="numeric" placeholder="123456" onkeydown="if(event.key===\'Enter\')barmanLookup()"></div>'
+      +'<div class="field" style="margin-top:12px"><label>'+(fast?"Ou digite o código de 6 dígitos (abre o aviso para confirmar)":"Sem câmera? Digite o código de 6 dígitos")+'</label><input id="bm-code" class="biginput" inputmode="numeric" placeholder="123456" onkeydown="if(event.key===\'Enter\')barmanLookup()"></div>'
       +(fast?"":'<div class="field"><label>Ou busque pelo nome do cliente</label><input id="bm-name" placeholder="Nome do cliente"></div>')
-      +'<button class="btn big" onclick="barmanLookup()">'+icon("buscar")+(fast?" Liberar pelo código":" Buscar")+'</button><div id="bm-results"></div>'
+      +'<button class="btn big" onclick="barmanLookup()">'+icon("buscar")+(fast?" Abrir aviso pelo código":" Buscar")+'</button><div id="bm-results"></div>'
       :"")
     +'</div>'
     +prepQueueHtml()
@@ -1384,7 +1416,7 @@ function viewBarman(){
     +(recentes.length?recentes.map(function(r){return '<div class="row"><span class="grow"><b>'+esc(r.clientName)+'</b> — '+r.items.map(function(i){return (r.type==="estorno"?"desfez 1× ":i.qty+"× ")+esc(i.name)}).join(", ")+'</span><span class="small muted">'+fmtDate(r.createdAt)+" · "+esc(r.operator||"")+"</span></div>"}).join(""):'<p class="muted">Nenhuma liberação ainda.</p>')
     +'</div>';
 }
-var _fastTimer=null,_fastBarTimer=null,_lastFastRead={token:"",at:0};
+var _fastTimer=null,_fastBarTimer=null,_lastFastRelease={token:"",code:"",at:0};
 function toggleFastMode(){
   ui.fastMode=!ui.fastMode;ui.fastScreen=null;ui.fastPaused=false;
   try{localStorage.setItem("vipfichas_fast",ui.fastMode?"1":"0")}catch(e){}
@@ -1394,14 +1426,19 @@ function toggleFastMode(){
 }
 function fastResume(){ui.fastPaused=false;ui.fastScreen=null;render()}
 function fastDismiss(){clearTimeout(_fastTimer);ui.fastScreen=null;render()}
+/* Cancelar o aviso: fecha sem baixar nada e volta para a câmera.
+   Não cancela o pedido do cliente e não bloqueia mostrar o QR de novo. */
+function fastCancel(){clearTimeout(_fastTimer);ui.fastScreen=null;ui.fastBusy=false;render()}
 function fastShow(screen,autoMs){
   ui.fastScreen=screen;stopScanner();render();
+  try{if(typeof window!=="undefined"&&window.scrollTo)window.scrollTo(0,0)}catch(e){}
   clearTimeout(_fastTimer);
   if(autoMs)_fastTimer=setTimeout(function(){if(ui.fastScreen===screen){ui.fastScreen=null;render()}},autoMs);
 }
-function fastError(message,clientName){
+/* Erro no Balcão Rápido: aviso fixo, sem timeout — só sai no Cancelar. */
+function fastError(message,clientName,token,code){
   beep(false);
-  fastShow({kind:"err",message:message,clientName:clientName||""},3200);
+  fastShow({kind:"err",message:message,clientName:clientName||"",token:token||"",code:code||""},0);
 }
 function fastDrinksPending(o){
   return (o.items||[]).filter(function(i){return itemNeedsPrep(i)&&(i.qty-(i.redeemed||0)-queuedQty(o,i.drinkId))>0})
@@ -1409,6 +1446,7 @@ function fastDrinksPending(o){
 }
 function fastSuccess(o,item){
   beep(true);
+  _lastFastRelease={token:o.token,code:o.code||"",at:Date.now()};
   ui.fastLast={token:o.token,drinkId:item.drinkId,drinkName:item.name,clientName:o.clientName,saldo:orderBalance(o),at:Date.now()};
   clearTimeout(_fastBarTimer);
   _fastBarTimer=setTimeout(function(){if(ui.view==="barman"&&!ui.fastScreen)render()},10200);
@@ -1428,26 +1466,52 @@ function findOrderFast(code){
   return Promise.resolve(null);
 }
 function handleFastCode(raw){
-  var code=String(raw||"").trim();if(!code||ui.fastBusy)return;
+  var code=String(raw||"").trim();
+  /* Aviso aberto na tela: leitura repetida não empilha nem libera. */
+  if(!code||ui.fastBusy||ui.fastScreen)return;
   var now=Date.now();
-  if(_lastFastRead.token===code&&now-_lastFastRead.at<3000){toast("Mesmo QR lido de novo — aguarde um instante para liberar outra.","err");return}
-  _lastFastRead={token:code,at:now};
+  /* Anti-duplicidade só depois de uma liberação (mostrar o QR de novo
+     logo em seguida não baixa outra); cancelar não gera bloqueio. */
+  if(_lastFastRelease.at&&now-_lastFastRelease.at<3000&&(code===_lastFastRelease.token||code===_lastFastRelease.code)){
+    toast("Mesmo QR lido de novo logo após liberar — aguarde um instante ou toque em +1.","err");return}
   ui.fastBusy=true;
   findOrderFast(code).then(function(o){
-    if(!o){ui.fastBusy=false;return fastError("QR não reconhecido como carteira VIP Fichas. Confira o código e tente de novo.")}
-    if(o.status!=="pago"){ui.fastBusy=false;
-      return fastError(o.status==="cancelado"||o.status==="estornado"?"Este pedido foi cancelado. Não libere bebida.":"Pagamento ainda não confirmado. Peça para o cliente aguardar a conferência do caixa.",o.clientName)}
-    if(isExpired(o)){ui.fastBusy=false;return fastError("Fichas vencidas. Procure o caixa para renovar.",o.clientName)}
-    if(orderBalance(o)<=0){ui.fastBusy=false;return fastError("Sem saldo: as fichas deste cliente já acabaram.",o.clientName)}
+    ui.fastBusy=false;
+    if(ui.fastScreen)return;
+    if(!o)return fastError("QR não reconhecido como carteira VIP Fichas. Confira o código e tente de novo.");
+    if(o.status!=="pago")
+      return fastError(o.status==="cancelado"||o.status==="estornado"?"Este pedido foi cancelado. Não libere bebida.":"Pagamento ainda não confirmado. Peça para o cliente aguardar a conferência do caixa.",o.clientName,o.token,o.code);
+    if(isExpired(o))return fastError("Fichas vencidas. Procure o caixa para renovar.",o.clientName,o.token,o.code);
+    if(orderBalance(o)<=0)return fastError("Sem saldo: as fichas deste cliente já acabaram.",o.clientName,o.token,o.code);
     var item=pickFastItem(o);
     if(!item){
-      ui.fastBusy=false;beep(true);
-      return fastShow({kind:"drink",token:o.token,clientName:o.clientName,saldo:orderBalance(o),drinks:fastDrinksPending(o)},0);
+      beep(true);
+      return fastShow({kind:"drink",token:o.token,code:o.code,clientName:o.clientName,saldo:orderBalance(o),drinks:fastDrinksPending(o)},0);
     }
-    return redeemOrder(o,[{drinkId:item.drinkId,qty:1}],uid("rapido_")).then(function(){
-      ui.fastBusy=false;fastSuccess(orderByToken(o.token)||o,item);
-    });
-  }).catch(function(e){ui.fastBusy=false;fastError(e.message||"Não consegui liberar. Tente de novo.")});
+    /* Aviso de confirmação: fica na tela (sem timeout, câmera pausada)
+       até o atendente tocar em Liberar ou Cancelar. Nada baixa antes. */
+    try{if(typeof navigator!=="undefined"&&navigator.vibrate)navigator.vibrate(60)}catch(e){}
+    return fastShow({kind:"confirm",token:o.token,code:o.code,clientName:o.clientName,
+      drinkId:item.drinkId,drinkName:item.name,
+      saldo:orderBalance(o),itemSaldo:item.qty-(item.redeemed||0),
+      drinks:fastDrinksPending(o),busy:false,queueBusy:""},0);
+  }).catch(function(e){ui.fastBusy=false;if(!ui.fastScreen)fastError(e.message||"Não consegui abrir o aviso. Tente de novo.")});
+}
+/* Botão Liberar do aviso: só agora baixa 1 ficha. */
+function fastConfirmRelease(){
+  var f=ui.fastScreen;
+  if(!f||f.kind!=="confirm"||f.busy||ui.fastBusy)return;
+  var o=orderByToken(f.token);
+  if(!o)return fastError("Carteira não encontrada. Peça para o cliente mostrar o QR de novo.",f.clientName);
+  if(o.status!=="pago")return fastError("Pagamento ainda não confirmado. Não libere bebida.",o.clientName,o.token,o.code);
+  if(isExpired(o))return fastError("Fichas vencidas. Procure o caixa para renovar.",o.clientName,o.token,o.code);
+  var item=(o.items||[]).find(function(i){return i.drinkId===f.drinkId});
+  if(!item||(item.qty-(item.redeemed||0))<=0)
+    return fastError("Sem saldo de "+f.drinkName+": essa ficha já foi retirada.",o.clientName,o.token,o.code);
+  f.busy=true;ui.fastBusy=true;render();
+  redeemOrder(o,[{drinkId:f.drinkId,qty:1}],uid("rapido_")).then(function(){
+    ui.fastBusy=false;fastSuccess(orderByToken(o.token)||o,item);
+  }).catch(function(e){ui.fastBusy=false;fastError(e.message||"Não consegui liberar. Nada foi baixado; tente de novo.",o.clientName,o.token,o.code)});
 }
 function fastPlusOne(){
   var f=ui.fastLast;if(!f||ui.fastBusy)return;
@@ -1475,10 +1539,18 @@ function fastViewBalance(token){
 }
 function fastQueueDrink(token,drinkId){
   var o=orderByToken(token);if(!o||ui.busy)return;ui.busy=true;
+  var f=ui.fastScreen;
+  if(f&&(f.kind==="confirm"||f.kind==="drink"||f.kind==="ok")){f.queueBusy=drinkId;render()}
   queuePrep(o,drinkId).then(function(entry){
-    ui.busy=false;beep(true);clearTimeout(_fastTimer);ui.fastScreen=null;render();
+    ui.busy=false;beep(true);
+    var atual=orderByToken(token)||o;
+    if(f&&ui.fastScreen===f&&(f.kind==="confirm"||f.kind==="drink")){
+      /* Drink foi para a fila sem fechar o aviso da cerveja/drink:
+         atualiza a lista e o atendente decide Liberar ou Cancelar. */
+      f.queueBusy="";f.drinks=fastDrinksPending(atual);f.saldo=orderBalance(atual);render();
+    }else{clearTimeout(_fastTimer);ui.fastScreen=null;render()}
     toast(entry.name+" de "+entry.clientName+" entrou na fila de preparo.","ok");
-  }).catch(function(e){ui.busy=false;toast(e.message,"err");render()});
+  }).catch(function(e){ui.busy=false;if(f)f.queueBusy="";toast(e.message,"err");render()});
 }
 
 function barmanWalletHtml(o){
@@ -1578,7 +1650,7 @@ function editDrink(id){
     +(id?"":'<div class="field"><label>Estoque inicial</label><input id="dr-stock" inputmode="numeric" value="0"></div>')
     +'<div class="field"><label>Foto da bebida (opcional)</label><input type="file" accept="image/*" onchange="readPhoto(this,function(url){ui._drinkPhoto=url;toast(\'Foto carregada\',\'ok\')})">'
     +(d.photo?'<div style="margin-top:8px"><img class="thumb" src="'+d.photo+'" alt=""> <button class="btn small" onclick="ui._drinkPhoto=\'\';toast(\'Foto removida ao salvar\')">Remover foto</button></div>':"")+'</div>'
-    +'<label class="switch-row"><input type="checkbox" id="dr-prep" '+(needsPrep(d)?"checked":"")+'><span><b>Precisa preparar</b><div class="small muted">Drink que o barman monta: vai para a fila de preparo e não libera sozinho no Balcão Rápido. Cerveja e bebida pronta: deixe desligado.</div></span></label>'
+    +'<label class="switch-row"><input type="checkbox" id="dr-prep" '+(needsPrep(d)?"checked":"")+'><span><b>Precisa preparar</b><div class="small muted">Drink que o barman monta: vai para a fila de preparo e não entra no aviso de liberação do Balcão Rápido. Cerveja e bebida pronta: deixe desligado.</div></span></label>'
     +'<label class="switch-row"><input type="checkbox" id="dr-active" '+(d.active!==false?"checked":"")+'><span><b>À venda no catálogo</b><div class="small muted">Desligue para esconder sem excluir.</div></span></label>'
     +'<div style="height:12px"></div><button class="btn primary big" onclick="saveDrink()">'+icon("salvar")+' Salvar bebida</button>');
 }
@@ -2027,6 +2099,7 @@ if(typeof module!=="undefined"&&module.exports){
     needsPrep:needsPrep,catNeedsPrep:catNeedsPrep,itemNeedsPrep:itemNeedsPrep,pickFastItem:pickFastItem,
     applyQueuePrep:applyQueuePrep,applyDeliverPrep:applyDeliverPrep,applyRemovePrep:applyRemovePrep,
     applyUndoRedeem:applyUndoRedeem,prepQueueAll:prepQueueAll,queuedQty:queuedQty,
+    handleFastCode:handleFastCode,fastConfirmRelease:fastConfirmRelease,fastCancel:fastCancel,fastQueueDrink:fastQueueDrink,fastPlusOne:fastPlusOne,fastUndo:fastUndo,fastScreenHtml:fastScreenHtml,viewBarman:viewBarman,getUi:function(){return ui},
     getState:function(){return state},setState:function(s){state=s},parseFirebaseConfig:parseFirebaseConfig,fsErr:fsErr,migrateConfig:migrateConfig,DEFAULT_FIREBASE_CONFIG:DEFAULT_FIREBASE_CONFIG,DEFAULT_CATALOG_URL:DEFAULT_CATALOG_URL,VIP_VERSION:VIP_VERSION};
 }
 if(typeof document!=="undefined")document.addEventListener("DOMContentLoaded",init);
