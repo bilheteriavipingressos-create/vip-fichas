@@ -1,4 +1,4 @@
-# VIP Fichas 1.4
+# VIP Fichas 1.5
 
 Sistema de venda de fichas virtuais de cerveja e outras bebidas para bar
 com bastante movimento. O cliente entra no catálogo, coloca as fichas no
@@ -13,7 +13,7 @@ baixar o saldo (retirada parcial permitida).
 | `index.html` | Sistema completo (Painel, Catálogo, Caixa, Barman, Bebidas, Categorias, Estoque, Clientes, Pedidos/Carteiras, Resgates, Relatórios, Usuários, Configurações). Pronto para GitHub Pages. |
 | `catalogo.html` | Catálogo público do cliente (mesma base, modo cliente: sem Admin/Barman). Publicado em https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html (sistema em https://bilheteriavipingressos-create.github.io/vip-fichas/) |
 | `firestore.rules` | Regras de segurança do Firestore (também copiáveis em Configurações → Banco de dados Firestore). |
-| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.4 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
+| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.5 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
 
 ## Como funciona
 
@@ -49,6 +49,31 @@ baixar o saldo (retirada parcial permitida).
 - **Barman:** leitura do QR pela câmera, código manual, busca por
   cliente/código, saldo, liberação parcial/total com transação, sem saldo
   negativo nem baixa duplicada, beep/vibração e últimas liberações.
+- **Modo Balcão Rápido (1.5):** interruptor na tela do Barman (preferência
+  lembrada no aparelho). Ligado, a câmera fica aberta continuamente e ao
+  ler o QR (ou digitar o código de 6 dígitos) libera **automaticamente 1
+  bebida pronta** de maior saldo (cerveja primeiro), com tela verde
+  grande, bip e vibração, voltando sozinho para a câmera; barra por 10s
+  com **+1**, **Desfazer** (estorno registrado nos resgates) e **Ver
+  saldo**. Mesmo QR relido em menos de 3s não libera outra; depois disso,
+  mostrar de novo libera outra. Sem saldo/não pago/vencido/inválido: tela
+  vermelha com o motivo, sem baixar nada. O modo manual continua ao
+  desligar o interruptor.
+- **Cerveja x drink (1.5):** bebida e categoria têm o campo **Precisa
+  preparar** (padrão: Drinks/Destilados sim; Cervejas/Sem álcool/Combos
+  não; dados antigos usam o padrão da categoria). O Balcão Rápido nunca
+  libera drink de preparo sozinho: avisa na tela e oferece **Mandar para
+  a fila**. A **fila de preparo** fica na tela do Barman (ordem de
+  chegada, tempo esperando, **Pronto — entregar** baixa a ficha) e
+  sincroniza entre aparelhos dentro do próprio pedido
+  (`pedidos.prepQueue`) — sem coleção nova e sem mudar as regras.
+- **Cliente pronto (1.5):** botão **Vou retirar agora** na carteira abre
+  o QR em tela cheia (fundo branco, código de 6 dígitos grande, saldo) e
+  mantém a tela ligada (Wake Lock, quando o navegador permite).
+- **Menu recolhível (1.5):** o botão hambúrguer abre e recolhe o menu —
+  no celular, gaveta que fecha ao tocar no botão de novo, fora, num item
+  ou Escape; em tela larga, recolhe para faixa só de ícones SVG (com
+  título ao passar o mouse) lembrando a preferência.
 - **Caixa:** venda presencial (Pix com QR na tela, dinheiro com troco,
   cartão), gera a carteira/QR e imprime cupom 80mm/58mm (com reimpressão
   em Pedidos).
@@ -116,8 +141,10 @@ repositório, em arquivo local protegido).
   (hoje "Meu Bar", Pix padrão `protech.eletricabv@gmail.com`).
 - Publicado no GitHub na conta **bilheteriavipingressos-create**
   (repositório `vip-fichas`); a versão 1.3 (login limpo) foi publicada e
-  verificada no ar em 2026-12-15. A versão 1.4 está pronta localmente
-  (sistema, catálogo e APK) aguardando republicação pelo agente principal.
+  verificada no ar em 2026-12-15, assim como a 1.4 (ícones SVG e
+  simplificação). A versão 1.5 (Balcão Rápido, fila de preparo, carteira
+  em tela cheia e menu recolhível) está pronta localmente (sistema,
+  catálogo e APK) aguardando republicação pelo agente principal.
 - Em produção desde 2026-12-15: Firestore `vipfichas-990f4` criado,
   Authentication e-mail/senha ativo, domínio autorizado, regras
   publicadas, administrador criado e dados migrados (catálogo público

@@ -38,8 +38,10 @@ h1,h2,h3{margin:0 0 10px;line-height:1.15}h2{font-size:24px}h3{font-size:18px}
 table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 #layout{display:flex;min-height:100vh}
-#sidebar{width:248px;flex:0 0 248px;background:var(--bg2);border-right:1px solid var(--line);padding:16px 12px;position:sticky;top:0;height:100vh;overflow-y:auto;transition:margin .25s;z-index:40}
-#sidebar.hidden{margin-left:-248px}
+#sidebar{width:248px;flex:0 0 248px;background:var(--bg2);border-right:1px solid var(--line);padding:16px 12px;position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;transition:margin .25s,width .25s,flex-basis .25s;z-index:40}
+@media(min-width:821px){#sidebar.mini{width:78px;flex-basis:78px;padding:16px 10px}#sidebar.mini .navlabel,#sidebar.mini .navgroup,#sidebar.mini .brandtext,#sidebar.mini .opinfo,#sidebar.mini .verinfo{display:none}#sidebar.mini .navitem{justify-content:center;padding:13px 0}#sidebar.mini .brand{justify-content:center;padding:4px 0 16px}}
+#sideback{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:39}
+@media(min-width:821px){#sideback{display:none}}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
 .brand .logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--orange),#c24e00);display:flex;align-items:center;justify-content:center;font-size:22px;flex:0 0 44px;overflow:hidden}
 .brand .logo img{width:100%;height:100%;object-fit:cover}
@@ -60,7 +62,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:10px 8px;
 .led .dot{width:10px;height:10px;border-radius:50%;background:var(--warn)}
 .led.on .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)}.led.off .dot{background:var(--err)}
 #content{padding:18px;max-width:1180px;width:100%;margin:0 auto}
-@media(max-width:820px){#sidebar{position:fixed;left:0;top:0;box-shadow:var(--shadow)}#content{padding:12px}.led span.lbl{display:none}}
+@media(max-width:820px){#sidebar{position:fixed;left:0;top:0;box-shadow:var(--shadow)}#sidebar.hidden{margin-left:-260px}#content{padding:12px}.led span.lbl{display:none}}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
 .stat .v{font-size:32px;font-weight:800}.stat .l{color:var(--muted);font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px}
@@ -117,6 +119,30 @@ h2 .ic,h3 .ic{width:24px;height:24px;color:var(--orange2)}
 body.light .drink .price,body.light a{color:#c24e00}
 body.light .badge.orange{color:#b34700}
 body.light h2 .ic,body.light h3 .ic,body.light .drink .photo .ic,body.light .thumb{color:#c24e00}
+.toggle{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card2);border:2px solid var(--line);border-radius:14px;padding:14px 16px;color:var(--text);min-height:64px}
+.toggle.on{border-color:var(--ok);background:rgba(34,197,94,.14)}
+.toggle .track{width:58px;height:32px;border-radius:999px;background:var(--line);position:relative;flex:0 0 58px;transition:background .2s}
+.toggle .track::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.toggle.on .track{background:var(--ok)}.toggle.on .track::after{left:30px}
+.toggle b{font-size:18px;display:block}.toggle .sub{font-size:13px;color:var(--muted)}
+.fastscreen{border-radius:18px;padding:26px 18px;text-align:center;color:#fff;margin-bottom:16px;box-shadow:var(--shadow)}
+.fastscreen.ok{background:linear-gradient(160deg,#16a34a,#15803d)}
+.fastscreen.err{background:linear-gradient(160deg,#dc2626,#b91c1c)}
+.fastscreen.warn{background:linear-gradient(160deg,#d97706,#b45309)}
+.fastscreen .big{font-size:34px;font-weight:800;line-height:1.15}
+.fastscreen .saldo{font-size:24px;font-weight:700;margin-top:8px}
+.fastscreen .who{font-size:18px;opacity:.92;margin-top:4px}
+.fastbtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:18px}
+.fastbtns .btn{background:rgba(255,255,255,.16);color:#fff;border:2px solid rgba(255,255,255,.55);min-height:60px;font-size:18px}
+.fastbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:rgba(34,197,94,.15);border:2px solid var(--ok);border-radius:14px;padding:12px;margin-bottom:14px}
+.fastbar .btn{min-height:56px;font-size:17px;flex:1 1 120px}
+.queue-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
+.queue-row .wait{font-weight:800;color:var(--warn);white-space:nowrap}
+#walletfull{position:fixed;inset:0;background:#fff;color:#111;z-index:120;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:22px;text-align:center}
+#walletfull .bigcode{font-size:52px}
+#walletfull .saldo{font-size:20px;font-weight:700}
+#walletfull .closebtn{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;width:54px;height:54px;border-radius:50%;border:2px solid #ddd;background:#fff;color:#111;display:flex;align-items:center;justify-content:center}
+#walletfull .closebtn svg{width:26px;height:26px}
 </style>
 </head>
 <body>
@@ -124,14 +150,14 @@ body.light h2 .ic,body.light h3 .ic,body.light .drink .photo .ic,body.light .thu
 <div id="toast" role="status"></div>
 <script>
 "use strict";
-/* VIP Fichas 1.4 — fichas virtuais de bebidas: catálogo do cliente,
+/* VIP Fichas 1.5 — fichas virtuais de bebidas: catálogo do cliente,
    Pix por QR Code na tela, QR carteira com saldo, barman, caixa e
    backend completo. Firebase do projeto vipfichas-990f4 já embutido
    como padrão (configuração pública, não é senha): sistema e catálogo
    abrem ligados a ele. Se banco/Auth/regras ainda não estiverem
    prontos no console, o sistema orienta os passos e mantém o modo
    local de teste acessível, sem prender o operador fora. */
-var VIP_VERSION="1.4";
+var VIP_VERSION="1.5";
 var DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyByYvO4Zuao_GTEPoAWpWZE83Ji1FQPDEA",authDomain:"vipfichas-990f4.firebaseapp.com",projectId:"vipfichas-990f4",storageBucket:"vipfichas-990f4.firebasestorage.app",messagingSenderId:"551415446693",appId:"1:551415446693:web:5a001557b6a9426122a14c"};
 var DEFAULT_FIREBASE_CONFIG_TEXT=JSON.stringify(DEFAULT_FIREBASE_CONFIG,null,2);
 var DEFAULT_CATALOG_URL="https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html";
@@ -229,9 +255,10 @@ function openHelp(){
     +'<li>Confirme e entregue o QR Code (impresso ou na tela).</li></ol>'
     +'<p class="small muted">No Pix, mostre o QR Code na tela e só confirme depois de ver o pagamento recebido.</p>'
     +'<h3>'+icon("drink")+' Barman — liberar bebida</h3><ol>'
-    +'<li>Toque em <b>Ler QR Code</b> e aponte para o código do cliente. Sem câmera, digite o código de 6 dígitos.</li>'
-    +'<li>Confira o saldo e toque em + na bebida que ele vai retirar.</li>'
-    +'<li>Toque em <b>Liberar</b> e entregue a bebida.</li></ol>'
+    +'<li>Ligue o <b>Modo Balcão Rápido</b>: a câmera fica aberta e, ao ler o QR do cliente, libera 1 bebida pronta na hora. Mostrou de novo, libera outra.</li>'
+    +'<li>Errou? Toque em <b>Desfazer</b> na barra verde. Quer mais uma? Toque em <b>+1</b>.</li>'
+    +'<li>Drink que precisa preparar vai para a <b>fila de preparo</b>: quando ficar pronto, toque em <b>Pronto — entregar</b>.</li></ol>'
+    +'<p class="small muted">Sem o modo rápido: toque em Ler QR Code (ou digite o código de 6 dígitos), confira o saldo, toque em + e em Liberar.</p>'
     +'<h3>'+icon("carrinho")+' Cliente — comprar pelo catálogo</h3><ol>'
     +'<li>O cliente escolhe as fichas no catálogo e paga no Pix.</li>'
     +'<li>Ele toca em <b>Já paguei</b> e o caixa confere o pagamento.</li>'
@@ -271,7 +298,7 @@ function pixPayload(opts){
 function pixValid(payload){if(!payload||payload.length<20)return false;var body=payload.slice(0,-4),crc=payload.slice(-4);return crc16(body)===crc.toUpperCase()}
 /* ---------- estado ---------- */
 function seedState(){
-  var cats=[["Cervejas","cerveja"],["Drinks","drink"],["Destilados","destilado"],["Sem álcool","copo"],["Combos","balde"]].map(function(c,i){return{id:"cat"+(i+1),name:c[0],icon:c[1],active:true,sort:i}});
+  var cats=[["Cervejas","cerveja",false],["Drinks","drink",true],["Destilados","destilado",true],["Sem álcool","copo",false],["Combos","balde",false]].map(function(c,i){return{id:"cat"+(i+1),name:c[0],icon:c[1],prep:c[2],active:true,sort:i}});
   var drinks=[
     ["Cerveja Long Neck","cat1","Garrafa 330ml bem gelada",12,0,109,12,"cerveja"],
     ["Cerveja Lata 350ml","cat1","Lata 350ml trincando",8,0,232,24,"cerveja"],
@@ -281,7 +308,7 @@ function seedState(){
     ["Refrigerante Lata","cat4","Coca, Guaraná ou Sprite 350ml",6,0,100,24,"copo"],
     ["Água Mineral","cat4","Garrafa 500ml com ou sem gás",4,0,100,24,"agua"],
     ["Balde com 5 Cervejas","cat5","5 long necks no balde com gelo",45,0,30,6,"balde"]
-  ].map(function(d,i){return{id:"beb"+(i+1),name:d[0],categoryId:d[1],description:d[2],price:d[3],cost:d[4],stock:d[5],minStock:d[6],icon:d[7],photo:"",active:true,sort:i}});
+  ].map(function(d,i){return{id:"beb"+(i+1),name:d[0],categoryId:d[1],description:d[2],price:d[3],cost:d[4],stock:d[5],minStock:d[6],icon:d[7],prep:(d[1]==="cat2"||d[1]==="cat3"),photo:"",active:true,sort:i}});
   return{
     config:{barName:"Meu Bar",logo:"",whatsapp:"",address:"",pixKey:"protech.eletricabv@gmail.com",pixReceiver:"MEU BAR",pixCity:"BRASIL",validityHours:24,printWidth:"80",autoPrint:false,theme:"dark",firebaseConfig:DEFAULT_FIREBASE_CONFIG_TEXT,firebaseAtivo:true,catalogUrl:DEFAULT_CATALOG_URL},
     categories:cats,drinks:drinks,clients:[],orders:[],redemptions:[],movements:[],users:[]
@@ -307,6 +334,18 @@ function orderBalance(o){return (o.items||[]).reduce(function(a,i){return a+Math
 function orderStatusLabel(o){return{aguardando:"Aguardando pagamento",aguardando_conferencia:"Aguardando conferência do Pix",pago:"Pago — fichas ativas",cancelado:"Cancelado",estornado:"Estornado"}[o.status]||o.status}
 function orderStatusBadge(o){var k=o.status==="pago"?"ok":(o.status==="cancelado"||o.status==="estornado")?"err":"warn";return '<span class="badge '+k+'">'+esc(orderStatusLabel(o))+"</span>"}
 function isExpired(o){return o.expiresAt&&Date.now()>o.expiresAt&&orderBalance(o)>0}
+function catNeedsPrep(c){if(!c)return false;if(typeof c.prep==="boolean")return c.prep;return /drink|destilado/.test(norm(c.name||""))}
+function needsPrep(d){if(!d)return false;if(typeof d.prep==="boolean")return d.prep;return catNeedsPrep(catById(d.categoryId))}
+function itemNeedsPrep(i){var d=drinkById(i.drinkId);if(d)return needsPrep(d);if(typeof i.prep==="boolean")return i.prep;return /caipirinha|gin|drink|whisky|dose|destilado/.test(norm(i.name||""))}
+function queuedQty(o,drinkId){return (o.prepQueue||[]).filter(function(q){return q.drinkId===drinkId}).reduce(function(a,q){return a+(q.qty||1)},0)}
+function prepQueueAll(){var out=[];state.orders.forEach(function(o){(o.prepQueue||[]).forEach(function(q){out.push(Object.assign({},q,{token:o.token,code:o.code,clientName:q.clientName||o.clientName}))})});return out.sort(function(a,b){return a.createdAt-b.createdAt})}
+function pickFastItem(o){
+  var ready=(o.items||[]).filter(function(i){return (i.qty-(i.redeemed||0))>0&&!itemNeedsPrep(i)});
+  ready.sort(function(a,b){var da=drinkById(a.drinkId),db=drinkById(b.drinkId);
+    var ba=(da&&da.icon==="cerveja")||/cerveja/.test(norm(a.name))?0:1,bb=(db&&db.icon==="cerveja")||/cerveja/.test(norm(b.name))?0:1;
+    if(ba!==bb)return ba-bb;return (b.qty-(b.redeemed||0))-(a.qty-(a.redeemed||0))});
+  return ready[0]||null;
+}
 
 /* ---------- regras Firestore (mesmo texto do firestore.rules) ---------- */
 var FIRESTORE_RULES=[
@@ -520,12 +559,12 @@ function pushAllFs(){
     var cat=catById(d.categoryId);
     batch.set(fs.db.collection("catalogoPublico").doc(String(d.id)),{
       id:d.id,name:d.name,categoryId:d.categoryId,categoryName:cat?cat.name:"",categoryIcon:cat?cat.icon:"cerveja",
-      description:d.description||"",price:d.price,icon:d.icon||"cerveja",photo:d.photo||"",
+      description:d.description||"",price:d.price,icon:d.icon||"cerveja",prep:needsPrep(d),photo:d.photo||"",
       active:d.active!==false,available:d.active!==false&&d.stock>0,sort:d.sort||0
     },{merge:true});
   });
   state.categories.forEach(function(c){
-    batch.set(fs.db.collection("catalogoPublico").doc("cat_"+c.id),{id:c.id,kind:"categoria",name:c.name,icon:c.icon||"cerveja",active:c.active!==false,sort:c.sort||0},{merge:true});
+    batch.set(fs.db.collection("catalogoPublico").doc("cat_"+c.id),{id:c.id,kind:"categoria",name:c.name,icon:c.icon||"cerveja",prep:catNeedsPrep(c),active:c.active!==false,sort:c.sort||0},{merge:true});
   });
   batch.set(fs.db.collection("configPublica").doc("bar"),{
     barName:state.config.barName,logo:state.config.logo||"",whatsapp:state.config.whatsapp||"",
@@ -544,7 +583,8 @@ function connState(){
 }
 
 /* ---------- sessão e permissões ---------- */
-var ui={view:IS_CATALOG?"cliente":"painel",catFilter:"todas",search:"",cart:{},modal:null,editingDrink:null,editingCat:null,editingClient:null,editingUser:null,orderFilter:"todos",orderSearch:"",clientSearch:"",stockSearch:"",barmanOrder:null,barmanQty:{},caixaQty:{},caixaPay:"pix",reportDay:todayKey(),sidebarOpen:typeof window!=="undefined"&&window.innerWidth>820,busy:false};
+var ui={view:IS_CATALOG?"cliente":"painel",catFilter:"todas",search:"",cart:{},modal:null,editingDrink:null,editingCat:null,editingClient:null,editingUser:null,orderFilter:"todos",orderSearch:"",clientSearch:"",stockSearch:"",barmanOrder:null,barmanQty:{},caixaQty:{},caixaPay:"pix",reportDay:todayKey(),sidebarOpen:typeof window!=="undefined"&&window.innerWidth>820,sidebarMini:false,fastMode:false,fastScreen:null,fastLast:null,fastPaused:false,fastBusy:false,busy:false};
+try{ui.fastMode=localStorage.getItem("vipfichas_fast")==="1";ui.sidebarMini=localStorage.getItem("vipfichas_sidebar_mini")==="1"}catch(e){}
 try{ui.cart=JSON.parse(localStorage.getItem(LS_CART)||"{}")}catch(e){ui.cart={}}
 function saveCart(){try{localStorage.setItem(LS_CART,JSON.stringify(ui.cart))}catch(e){}}
 function sessionUser(){
@@ -556,7 +596,7 @@ function operatorName(){var u=sessionUser();return u?u.name:"Cliente"}
 /* ---------- núcleo de pedidos (testável) ---------- */
 function cartItems(cart){
   return Object.keys(cart).map(function(id){var d=drinkById(id);if(!d)return null;var q=clampInt(cart[id],0,999);if(q<=0)return null;
-    return{drinkId:d.id,name:d.name,price:d.price,qty:q,redeemed:0}}).filter(Boolean);
+    return{drinkId:d.id,name:d.name,price:d.price,qty:q,redeemed:0,prep:needsPrep(d)}}).filter(Boolean);
 }
 function itemsTotal(items){return Math.round(items.reduce(function(a,i){return a+i.price*i.qty},0)*100)/100}
 function upsertClient(data){
@@ -664,6 +704,119 @@ function redeemOrder(order,selections,key,operator){
   }
   var r=applyRedeem(order,selections,key,operator);save();return Promise.resolve(r);
 }
+/* Fila de preparo: guardada dentro do próprio pedido (order.prepQueue),
+   sincroniza pela coleção pedidos — sem coleção nova e sem mudar regras. */
+function applyQueuePrep(order,drinkId,operator){
+  if(order.status!=="pago")throw new Error("Fichas ainda não ativadas: pagamento não confirmado.");
+  if(isExpired(order))throw new Error("Fichas vencidas. Procure o caixa para renovar.");
+  var item=(order.items||[]).find(function(i){return i.drinkId===drinkId});
+  if(!item)throw new Error("Bebida não está nesta carteira.");
+  var saldo=item.qty-(item.redeemed||0),naFila=queuedQty(order,drinkId);
+  if(saldo-naFila<=0)throw new Error(naFila>0?"Já está na fila de preparo.":"Sem saldo de "+item.name+".");
+  order.prepQueue=order.prepQueue||[];
+  var entry={id:uid("fila_"),drinkId:item.drinkId,name:item.name,qty:1,clientName:order.clientName,operator:operator||operatorName(),createdAt:Date.now()};
+  order.prepQueue.push(entry);
+  return entry;
+}
+function queuePrep(order,drinkId,operator){
+  if(fsMode()){
+    var ref=fs.db.collection("pedidos").doc(order.token);
+    return fs.db.runTransaction(function(tx){
+      return tx.get(ref).then(function(snap){
+        if(!snap.exists)throw new Error("Carteira não encontrada no Firestore.");
+        var remote=fsDeserialize("orders",snap.id,snap.data());
+        var entry=applyQueuePrep(remote,drinkId,operator);
+        tx.set(ref,fsSerialize("orders",remote),{merge:true});
+        var local=orderByToken(order.token);if(local)Object.assign(local,remote);
+        return entry;
+      });
+    }).then(function(r){save();return r});
+  }
+  var r=applyQueuePrep(order,drinkId,operator);save();return Promise.resolve(r);
+}
+function applyDeliverPrep(order,entryId,key,operator){
+  var idx=(order.prepQueue||[]).findIndex(function(q){return q.id===entryId});
+  if(idx<0)throw new Error("Este drink já saiu da fila.");
+  var entry=order.prepQueue[idx];
+  var r=applyRedeem(order,[{drinkId:entry.drinkId,qty:entry.qty||1}],key,operator);
+  if(!r.already)order.prepQueue.splice(idx,1);
+  return{entry:entry,redeem:r};
+}
+function deliverPrep(order,entryId,operator){
+  var key=uid("fila_entrega_");
+  if(fsMode()){
+    var ref=fs.db.collection("pedidos").doc(order.token);
+    return fs.db.runTransaction(function(tx){
+      return tx.get(ref).then(function(snap){
+        if(!snap.exists)throw new Error("Carteira não encontrada no Firestore.");
+        var remote=fsDeserialize("orders",snap.id,snap.data());
+        var before=state.redemptions.length;
+        var r=applyDeliverPrep(remote,entryId,key,operator);
+        tx.set(ref,fsSerialize("orders",remote),{merge:true});
+        if(!r.redeem.already)tx.set(fs.db.collection("resgates").doc(r.redeem.record.id),r.redeem.record);
+        else state.redemptions.length=before;
+        var local=orderByToken(order.token);if(local)Object.assign(local,remote);
+        return r;
+      });
+    }).then(function(r){save();return r});
+  }
+  var r=applyDeliverPrep(order,entryId,key,operator);save();return Promise.resolve(r);
+}
+function applyRemovePrep(order,entryId){
+  var idx=(order.prepQueue||[]).findIndex(function(q){return q.id===entryId});
+  if(idx<0)throw new Error("Este drink já saiu da fila.");
+  return order.prepQueue.splice(idx,1)[0];
+}
+function removePrep(order,entryId){
+  if(fsMode()){
+    var ref=fs.db.collection("pedidos").doc(order.token);
+    return fs.db.runTransaction(function(tx){
+      return tx.get(ref).then(function(snap){
+        if(!snap.exists)throw new Error("Carteira não encontrada no Firestore.");
+        var remote=fsDeserialize("orders",snap.id,snap.data());
+        var entry=applyRemovePrep(remote,entryId);
+        tx.set(ref,fsSerialize("orders",remote),{merge:true});
+        var local=orderByToken(order.token);if(local)Object.assign(local,remote);
+        return entry;
+      });
+    }).then(function(r){save();return r});
+  }
+  var r=applyRemovePrep(order,entryId);save();return Promise.resolve(r);
+}
+function applyUndoRedeem(order,drinkId,key,operator){
+  order.redeemKeys=order.redeemKeys||[];
+  if(key&&order.redeemKeys.indexOf(key)>=0)return{already:true};
+  var item=(order.items||[]).find(function(i){return i.drinkId===drinkId});
+  if(!item||(item.redeemed||0)<=0)throw new Error("Não há liberação para desfazer.");
+  item.redeemed-=1;
+  if(key)order.redeemKeys.push(key);
+  var rec={id:uid("res_"),orderId:order.id,orderCode:order.code,clientName:order.clientName,
+    items:[{drinkId:item.drinkId,name:item.name,qty:-1}],operator:operator||operatorName(),
+    createdAt:Date.now(),key:key||"",type:"estorno"};
+  state.redemptions.unshift(rec);
+  return{already:false,record:rec,item:item};
+}
+function undoRedeem(order,drinkId,operator){
+  var key=uid("desfazer_");
+  if(fsMode()){
+    var ref=fs.db.collection("pedidos").doc(order.token);
+    return fs.db.runTransaction(function(tx){
+      return tx.get(ref).then(function(snap){
+        if(!snap.exists)throw new Error("Carteira não encontrada no Firestore.");
+        var remote=fsDeserialize("orders",snap.id,snap.data());
+        var before=state.redemptions.length;
+        var r=applyUndoRedeem(remote,drinkId,key,operator);
+        if(!r.already){
+          tx.set(ref,fsSerialize("orders",remote),{merge:true});
+          tx.set(fs.db.collection("resgates").doc(r.record.id),r.record);
+          var local=orderByToken(order.token);if(local)Object.assign(local,remote);
+        }else state.redemptions.length=before;
+        return r;
+      });
+    }).then(function(r){save();return r});
+  }
+  var r=applyUndoRedeem(order,drinkId,key,operator);save();return Promise.resolve(r);
+}
 function cancelOrder(order,refund){
   if(order.status==="cancelado"||order.status==="estornado")return;
   if(order.status==="pago"){
@@ -675,8 +828,10 @@ function cancelOrder(order,refund){
 }
 
 /* ---------- render geral ---------- */
+var _scannerNode=null;
 function render(){
   if(typeof document==="undefined")return;
+  var sc=$("scanner");if(sc&&scanner){_scannerNode=sc;if(sc.parentNode)sc.parentNode.removeChild(sc)}
   document.body.classList.toggle("light",state.config.theme==="light");
   var app=$("app");if(!app)return;
   if(IS_CATALOG){app.innerHTML=viewCatalogShell();afterRender();return}
@@ -688,17 +843,19 @@ function render(){
   MODULES.filter(function(m){return can(m[0])}).forEach(function(m){
     var g=NAV_GROUPS[m[0]]||"";
     if(g&&g!==lastGroup){nav+='<div class="navgroup">'+g+"</div>";lastGroup=g}
-    nav+='<button class="navitem '+(ui.view===m[0]?"active":"")+'" onclick="go(\''+m[0]+'\')"><span class="ico">'+NAV_ICONS[m[0]]+'</span>'+m[1]+"</button>";
+    nav+='<button class="navitem '+(ui.view===m[0]?"active":"")+'" title="'+m[1]+'" onclick="go(\''+m[0]+'\')"><span class="ico">'+NAV_ICONS[m[0]]+'</span><span class="navlabel">'+m[1]+'</span></button>';
   });
-  app.innerHTML='<div id="layout"><aside id="sidebar" class="'+(ui.sidebarOpen?"":"hidden")+'">'
-    +'<div class="brand"><div class="logo">'+(state.config.logo?'<img src="'+state.config.logo+'" alt="">':icon("cerveja"))+'</div><div><b><span>VIP</span> Fichas</b><div class="sub">'+esc(state.config.barName)+'</div></div></div>'
+  app.innerHTML='<div id="layout">'
+    +(ui.sidebarOpen?'<div id="sideback" onclick="toggleSidebar()"></div>':"")
+    +'<aside id="sidebar" class="'+(ui.sidebarMini?"mini ":"")+(ui.sidebarOpen?"":"hidden")+'">'
+    +'<div class="brand"><div class="logo">'+(state.config.logo?'<img src="'+state.config.logo+'" alt="">':icon("cerveja"))+'</div><div class="brandtext"><b><span>VIP</span> Fichas</b><div class="sub">'+esc(state.config.barName)+'</div></div></div>'
     +nav
-    +'<button class="navitem" onclick="openHelp()"><span class="ico">'+icon("ajuda")+'</span>Como usar</button>'
-    +'<div style="margin-top:16px;padding:10px" class="small muted">Operador<br><b style="color:var(--text)">'+esc(user.name)+'</b><br>'+esc(user.role)+'</div>'
-    +'<button class="navitem" onclick="toggleTheme()"><span class="ico">'+(state.config.theme==="light"?UI_ICONS.lua:UI_ICONS.sol)+'</span>Tema '+(state.config.theme==="light"?"escuro":"claro")+'</button>'
-    +'<button class="navitem" onclick="logout()"><span class="ico">'+UI_ICONS.sair+'</span>Sair</button>'
-    +'<div class="small muted" style="padding:10px">VIP Fichas v'+VIP_VERSION+'</div></aside>'
-    +'<div id="main"><header id="topbar"><button class="iconbtn" onclick="toggleSidebar()" aria-label="Menu">'+UI_ICONS.menu+'</button>'
+    +'<button class="navitem" title="Como usar" onclick="openHelp()"><span class="ico">'+icon("ajuda")+'</span><span class="navlabel">Como usar</span></button>'
+    +'<div style="margin-top:16px;padding:10px" class="small muted opinfo">Operador<br><b style="color:var(--text)">'+esc(user.name)+'</b><br>'+esc(user.role)+'</div>'
+    +'<button class="navitem" title="Tema" onclick="toggleTheme()"><span class="ico">'+(state.config.theme==="light"?UI_ICONS.lua:UI_ICONS.sol)+'</span><span class="navlabel">Tema '+(state.config.theme==="light"?"escuro":"claro")+'</span></button>'
+    +'<button class="navitem" title="Sair" onclick="logout()"><span class="ico">'+UI_ICONS.sair+'</span><span class="navlabel">Sair</span></button>'
+    +'<div class="small muted verinfo" style="padding:10px">VIP Fichas v'+VIP_VERSION+'</div></aside>'
+    +'<div id="main"><header id="topbar"><button class="iconbtn" onclick="toggleSidebar()" aria-label="Abrir ou recolher menu" title="Abrir ou recolher menu">'+UI_ICONS.menu+'</button>'
     +'<div class="title">'+esc((MODULES.find(function(m){return m[0]===ui.view})||[])[1]||"VIP Fichas")+'</div>'
     +'<span class="led '+conn.key+'" title="'+esc(conn.reason)+'"><span class="dot"></span><span class="lbl">'+esc(conn.label)+'</span></span></header>'
     +'<main id="content">'+viewCurrent()+'</main></div></div>'
@@ -706,6 +863,9 @@ function render(){
   afterRender();
 }
 function afterRender(){
+  var ph=$("scanner-slot");
+  if(ph&&_scannerNode&&scanner){ph.parentNode.replaceChild(_scannerNode,ph);_scannerNode.style.display="block"}
+  else if(ph&&ui.view==="barman"&&ui.fastMode&&!ui.fastPaused&&!ui.fastScreen&&!scanner&&sessionUser()){setTimeout(function(){if(ui.view==="barman"&&ui.fastMode&&!ui.fastPaused&&!ui.fastScreen&&!scanner)startScanner(true)},60)}
   document.querySelectorAll("[data-qr]").forEach(function(el){
     var text=el.getAttribute("data-qr"),size=parseInt(el.getAttribute("data-size")||"220",10);
     el.innerHTML="";
@@ -713,8 +873,12 @@ function afterRender(){
     el.innerHTML='<div class="small" style="word-break:break-all;max-width:260px">'+esc(text)+'</div>';
   });
 }
-function go(view){ui.view=view;if(window.innerWidth<=820)ui.sidebarOpen=false;stopScanner();render();window.scrollTo(0,0)}
-function toggleSidebar(){ui.sidebarOpen=!ui.sidebarOpen;render()}
+function go(view){ui.view=view;if(window.innerWidth<=820)ui.sidebarOpen=false;if(view!=="barman"){stopScanner();ui.fastScreen=null}render();window.scrollTo(0,0)}
+function toggleSidebar(){
+  if(typeof window!=="undefined"&&window.innerWidth<=820){ui.sidebarOpen=!ui.sidebarOpen}
+  else{ui.sidebarMini=!ui.sidebarMini;try{localStorage.setItem("vipfichas_sidebar_mini",ui.sidebarMini?"1":"0")}catch(e){}}
+  render();
+}
 function toggleTheme(){state.config.theme=state.config.theme==="light"?"dark":"light";save();render()}
 function openModal(html){ui.modal='<div class="modalback" onclick="if(event.target===this)closeModal()"><div class="modal">'+html+'</div></div>';render()}
 function closeModal(){ui.modal=null;render()}
@@ -925,6 +1089,7 @@ function walletHtml(o){
     +'<p class="small muted">Pedido '+esc(o.code)+" · "+money(o.total)+" · válido até "+fmtDate(o.expiresAt)+(isExpired(o)?' · <b style="color:var(--err)">VENCIDO</b>':"")+'</p>'
     +rows
     +'<p class="center" style="margin-top:10px;font-size:20px"><b>'+saldo+' ficha(s) para retirar</b></p>'
+    +(saldo>0&&o.status==="pago"?'<button class="btn primary big" style="margin-top:12px" onclick="openWalletFull(\''+o.token+'\')">'+icon("qr")+' Vou retirar agora</button>':"")
     +(hist?'<h3 style="margin-top:14px">Retiradas</h3>'+hist:"")
     +'<div class="grid2" style="margin-top:14px"><button class="btn" onclick="shareWallet(\''+o.token+'\')"">'+icon("whatsapp")+' Enviar no WhatsApp</button>'
     +'<button class="btn" onclick="refreshWallet(\''+o.token+'\')"">'+icon("atualizar")+' Atualizar saldo</button></div>';
@@ -934,6 +1099,29 @@ function openWallet(token){
   try{localStorage.setItem(LS_WALLET,token)}catch(e){}
   if(o.status!=="pago"){openPixScreen(o);return}
   openModal(modalHead("Minhas fichas")+walletHtml(o));
+}
+var _wakeLock=null;
+function openWalletFull(token){
+  var o=orderByToken(token);if(!o)return toast("Carteira não encontrada.","err");
+  closeWalletFull();
+  var saldo=orderBalance(o);
+  var rows=o.items.filter(function(i){return (i.qty-(i.redeemed||0))>0}).map(function(i){return (i.qty-(i.redeemed||0))+"x "+esc(i.name)}).join(" · ");
+  var div=document.createElement("div");div.id="walletfull";
+  div.innerHTML='<button class="closebtn" onclick="closeWalletFull()" aria-label="Fechar">'+icon("fechar")+'</button>'
+    +'<div style="font-weight:800;font-size:20px">Mostre no balcão</div>'
+    +'<div data-qr="'+esc(o.token)+'" data-size="300"></div>'
+    +'<div class="bigcode">'+esc(o.code)+'</div>'
+    +'<div class="saldo">'+esc(o.clientName)+' — '+saldo+' ficha(s)</div>'
+    +(rows?'<div>'+rows+'</div>':"");
+  document.body.appendChild(div);
+  var el=div.querySelector("[data-qr]");
+  if(el&&typeof QRCode!=="undefined"){try{new QRCode(el,{text:o.token,width:300,height:300,correctLevel:QRCode.CorrectLevel.M})}catch(e){el.textContent=o.token}}
+  else if(el)el.textContent=o.token;
+  try{if(navigator.wakeLock&&navigator.wakeLock.request)navigator.wakeLock.request("screen").then(function(w){_wakeLock=w}).catch(function(){})}catch(e){}
+}
+function closeWalletFull(){
+  var div=$("walletfull");if(div)div.remove();
+  if(_wakeLock){try{_wakeLock.release()}catch(e){}_wakeLock=null}
 }
 function shareWallet(token){
   var o=orderByToken(token);if(!o)return;
@@ -1079,20 +1267,185 @@ function afterCaixaSale(order){
 }
 /* ---------- barman ---------- */
 var scanner=null;
+function waitLabel(ts){var seg=Math.max(0,Math.floor((Date.now()-ts)/1000));if(seg<60)return "há "+seg+"s";var m=Math.floor(seg/60);return "há "+m+" min"}
+function prepQueueHtml(){
+  var fila=prepQueueAll();
+  return '<div class="card section"><h3>'+icon("drink")+' Fila de preparo'+(fila.length?' <span class="badge orange">'+fila.length+'</span>':"")+'</h3>'
+    +(fila.length?fila.map(function(q){
+      return '<div class="queue-row"><span class="grow"><b style="font-size:18px">'+esc(q.name)+'</b><div class="small muted">'+esc(q.clientName)+' · código '+esc(q.code)+' · entrou às '+fmtDate(q.createdAt).slice(11)+'</div></span>'
+      +'<span class="wait">'+waitLabel(q.createdAt)+'</span>'
+      +'<button class="btn ok" onclick="deliverPrepUi(\''+q.token+'\',\''+q.id+'\')">'+icon("check")+' Pronto — entregar</button>'
+      +'<button class="btn small ghost" onclick="removePrepUi(\''+q.token+'\',\''+q.id+'\')">Tirar da fila</button></div>'}).join("")
+      :'<p class="muted">Nenhum drink esperando preparo.</p>')
+    +'</div>';
+}
+function deliverPrepUi(token,entryId){
+  var o=orderByToken(token);if(!o||ui.busy)return;ui.busy=true;
+  deliverPrep(o,entryId).then(function(r){ui.busy=false;beep(true);render();
+    toast("Entregue: 1x "+r.entry.name+" para "+r.entry.clientName+".","ok")})
+  .catch(function(e){ui.busy=false;beep(false);toast(e.message,"err");render()});
+}
+function removePrepUi(token,entryId){
+  var o=orderByToken(token);if(!o||ui.busy)return;ui.busy=true;
+  removePrep(o,entryId).then(function(entry){ui.busy=false;render();toast(entry.name+" saiu da fila (ficha continua no saldo).","ok")})
+  .catch(function(e){ui.busy=false;toast(e.message,"err");render()});
+}
+function fastToggleHtml(){
+  return '<button class="toggle '+(ui.fastMode?"on":"")+'" onclick="toggleFastMode()" aria-pressed="'+(ui.fastMode?"true":"false")+'">'
+    +'<span class="track"></span><span class="grow"><b>Modo Balcão Rápido '+(ui.fastMode?"ligado":"desligado")+'</b>'
+    +'<span class="sub">'+(ui.fastMode?"Câmera aberta: leu o QR, liberou 1 bebida pronta.":"Ligue para liberar cerveja só mostrando o QR, sem tocar em nada.")+'</span></span>'
+    +icon("qr")+'</button>';
+}
+function fastScreenHtml(){
+  var f=ui.fastScreen;if(!f)return "";
+  if(f.kind==="ok"){
+    return '<div class="fastscreen ok" onclick="fastDismiss()"><div class="big">'+icon("checkCirculo")+' Liberado!</div>'
+      +'<div class="big">1x '+esc(f.drinkName)+'</div>'
+      +'<div class="who">'+esc(f.clientName)+'</div>'
+      +'<div class="saldo">Saldo: '+f.saldo+' ficha(s)</div>'
+      +(f.drinks&&f.drinks.length?'<div class="who" style="margin-top:10px">Ele também tem '+f.drinks.map(function(d){return d.qty+"x "+esc(d.name)}).join(", ")+' para preparar.</div>'
+        +'<div class="fastbtns" onclick="event.stopPropagation()">'+f.drinks.map(function(d){return '<button class="btn" onclick="fastQueueDrink(\''+f.token+'\',\''+d.drinkId+'\')">'+icon("drink")+' Mandar '+esc(d.name)+' para a fila</button>'}).join("")+'</div>':"")
+      +'</div>';
+  }
+  if(f.kind==="drink"){
+    return '<div class="fastscreen warn"><div class="big">'+icon("drink")+' Drink para preparar</div>'
+      +'<div class="who">'+esc(f.clientName)+' — saldo: '+f.saldo+' ficha(s)</div>'
+      +'<div class="who">'+f.drinks.map(function(d){return d.qty+"x "+esc(d.name)}).join(", ")+'</div>'
+      +'<div class="fastbtns">'+f.drinks.map(function(d){return '<button class="btn" onclick="fastQueueDrink(\''+f.token+'\',\''+d.drinkId+'\')">'+icon("drink")+' Mandar '+esc(d.name)+' para a fila</button>'}).join("")
+      +'<button class="btn" onclick="fastViewBalance(\''+f.token+'\')">Ver saldo</button>'
+      +'<button class="btn" onclick="fastDismiss()">Voltar para a câmera</button></div></div>';
+  }
+  return '<div class="fastscreen err" onclick="fastDismiss()"><div class="big">'+icon("alerta")+' Não liberou</div>'
+    +'<div class="saldo">'+esc(f.message)+'</div>'
+    +(f.clientName?'<div class="who">'+esc(f.clientName)+'</div>':"")+'</div>';
+}
+function fastBarHtml(){
+  var f=ui.fastLast;
+  if(!f||Date.now()-f.at>10000)return "";
+  return '<div class="fastbar"><span class="grow"><b>Última: 1x '+esc(f.drinkName)+'</b><div class="small muted">'+esc(f.clientName)+' · saldo '+f.saldo+'</div></span>'
+    +'<button class="btn ok" onclick="fastPlusOne()">+1</button>'
+    +'<button class="btn" onclick="fastUndo()">'+icon("atualizar")+' Desfazer</button>'
+    +'<button class="btn" onclick="fastViewBalance(\''+f.token+'\')">Ver saldo</button></div>';
+}
 function viewBarman(){
   var o=ui.barmanOrder?orderByToken(ui.barmanOrder):null;
   var recentes=state.redemptions.slice(0,10);
+  var fast=ui.fastMode;
   return '<h2>'+icon("drink")+' Barman — liberar bebida</h2>'
-    +'<div class="card section"><button class="btn primary big" onclick="startScanner()">'+icon("camera")+' Ler QR Code do cliente</button>'
-    +'<div id="scanner" style="display:none;margin-top:12px"></div>'
-    +'<div class="center" style="margin-top:8px"><button class="btn small ghost" onclick="stopScanner();render()">Parar câmera</button></div>'
-    +'<div class="field" style="margin-top:12px"><label>Sem câmera? Digite o código de 6 dígitos</label><input id="bm-code" class="biginput" inputmode="numeric" placeholder="123456" onkeydown="if(event.key===\'Enter\')barmanLookup()"></div>'
-    +'<div class="field"><label>Ou busque pelo nome do cliente</label><input id="bm-name" placeholder="Nome do cliente"></div>'
-    +'<button class="btn big" onclick="barmanLookup()">'+icon("buscar")+' Buscar</button><div id="bm-results"></div></div>'
+    +'<div class="card section">'+fastToggleHtml()
+    +(fast&&ui.fastPaused?'<div style="height:12px"></div><button class="btn primary big" onclick="fastResume()">'+icon("camera")+' Voltar ao Balcão Rápido (câmera)</button>':"")
+    +fastScreenHtml()
+    +(fast&&!ui.fastPaused&&!ui.fastScreen?fastBarHtml():"")
+    +(!fast||!ui.fastPaused?'<div style="height:12px"></div>'
+      +(fast?'<div id="scanner-slot"></div><div id="scanner" style="display:none"></div>'
+            :'<button class="btn primary big" onclick="startScanner()">'+icon("camera")+' Ler QR Code do cliente</button><div id="scanner" style="display:none;margin-top:12px"></div>'
+              +'<div class="center" style="margin-top:8px"><button class="btn small ghost" onclick="stopScanner();render()">Parar câmera</button></div>')
+      +'<div class="field" style="margin-top:12px"><label>'+(fast?"Ou digite o código de 6 dígitos (libera na hora)":"Sem câmera? Digite o código de 6 dígitos")+'</label><input id="bm-code" class="biginput" inputmode="numeric" placeholder="123456" onkeydown="if(event.key===\'Enter\')barmanLookup()"></div>'
+      +(fast?"":'<div class="field"><label>Ou busque pelo nome do cliente</label><input id="bm-name" placeholder="Nome do cliente"></div>')
+      +'<button class="btn big" onclick="barmanLookup()">'+icon("buscar")+(fast?" Liberar pelo código":" Buscar")+'</button><div id="bm-results"></div>'
+      :"")
+    +'</div>'
+    +prepQueueHtml()
     +(o?barmanWalletHtml(o):"")
     +'<div class="card section"><h3>'+icon("relogio")+' Últimas liberações</h3>'
-    +(recentes.length?recentes.map(function(r){return '<div class="row"><span class="grow"><b>'+esc(r.clientName)+'</b> — '+r.items.map(function(i){return i.qty+"× "+esc(i.name)}).join(", ")+'</span><span class="small muted">'+fmtDate(r.createdAt)+" · "+esc(r.operator||"")+"</span></div>"}).join(""):'<p class="muted">Nenhuma liberação ainda.</p>')
+    +(recentes.length?recentes.map(function(r){return '<div class="row"><span class="grow"><b>'+esc(r.clientName)+'</b> — '+r.items.map(function(i){return (r.type==="estorno"?"desfez 1× ":i.qty+"× ")+esc(i.name)}).join(", ")+'</span><span class="small muted">'+fmtDate(r.createdAt)+" · "+esc(r.operator||"")+"</span></div>"}).join(""):'<p class="muted">Nenhuma liberação ainda.</p>')
     +'</div>';
+}
+var _fastTimer=null,_fastBarTimer=null,_lastFastRead={token:"",at:0};
+function toggleFastMode(){
+  ui.fastMode=!ui.fastMode;ui.fastScreen=null;ui.fastPaused=false;
+  try{localStorage.setItem("vipfichas_fast",ui.fastMode?"1":"0")}catch(e){}
+  if(!ui.fastMode)stopScanner();
+  render();
+  toast(ui.fastMode?"Modo Balcão Rápido ligado: aponte para o QR do cliente.":"Modo Balcão Rápido desligado.","ok");
+}
+function fastResume(){ui.fastPaused=false;ui.fastScreen=null;render()}
+function fastDismiss(){clearTimeout(_fastTimer);ui.fastScreen=null;render()}
+function fastShow(screen,autoMs){
+  ui.fastScreen=screen;stopScanner();render();
+  clearTimeout(_fastTimer);
+  if(autoMs)_fastTimer=setTimeout(function(){if(ui.fastScreen===screen){ui.fastScreen=null;render()}},autoMs);
+}
+function fastError(message,clientName){
+  beep(false);
+  fastShow({kind:"err",message:message,clientName:clientName||""},3200);
+}
+function fastDrinksPending(o){
+  return (o.items||[]).filter(function(i){return itemNeedsPrep(i)&&(i.qty-(i.redeemed||0)-queuedQty(o,i.drinkId))>0})
+    .map(function(i){return{drinkId:i.drinkId,name:i.name,qty:i.qty-(i.redeemed||0)-queuedQty(o,i.drinkId)}});
+}
+function fastSuccess(o,item){
+  beep(true);
+  ui.fastLast={token:o.token,drinkId:item.drinkId,drinkName:item.name,clientName:o.clientName,saldo:orderBalance(o),at:Date.now()};
+  clearTimeout(_fastBarTimer);
+  _fastBarTimer=setTimeout(function(){if(ui.view==="barman"&&!ui.fastScreen)render()},10200);
+  fastShow({kind:"ok",token:o.token,drinkName:item.name,clientName:o.clientName,saldo:orderBalance(o),drinks:fastDrinksPending(o)},2600);
+}
+function findOrderFast(code){
+  var o=state.orders.find(function(x){return x.token===code||x.code===code});
+  if(o)return Promise.resolve(o);
+  if(fsMode()&&fs.db){
+    if(code.length>10)return fs.db.collection("pedidos").doc(code).get().then(function(snap){
+      if(!snap.exists)return null;var remote=fsDeserialize("orders",snap.id,snap.data());
+      state.orders.unshift(remote);return remote});
+    return fs.db.collection("pedidos").where("code","==",code).limit(1).get().then(function(snap){
+      if(snap.empty)return null;var remote=null;snap.forEach(function(d){remote=fsDeserialize("orders",d.id,d.data())});
+      if(remote)state.orders.unshift(remote);return remote});
+  }
+  return Promise.resolve(null);
+}
+function handleFastCode(raw){
+  var code=String(raw||"").trim();if(!code||ui.fastBusy)return;
+  var now=Date.now();
+  if(_lastFastRead.token===code&&now-_lastFastRead.at<3000){toast("Mesmo QR lido de novo — aguarde um instante para liberar outra.","err");return}
+  _lastFastRead={token:code,at:now};
+  ui.fastBusy=true;
+  findOrderFast(code).then(function(o){
+    if(!o){ui.fastBusy=false;return fastError("QR não reconhecido como carteira VIP Fichas. Confira o código e tente de novo.")}
+    if(o.status!=="pago"){ui.fastBusy=false;
+      return fastError(o.status==="cancelado"||o.status==="estornado"?"Este pedido foi cancelado. Não libere bebida.":"Pagamento ainda não confirmado. Peça para o cliente aguardar a conferência do caixa.",o.clientName)}
+    if(isExpired(o)){ui.fastBusy=false;return fastError("Fichas vencidas. Procure o caixa para renovar.",o.clientName)}
+    if(orderBalance(o)<=0){ui.fastBusy=false;return fastError("Sem saldo: as fichas deste cliente já acabaram.",o.clientName)}
+    var item=pickFastItem(o);
+    if(!item){
+      ui.fastBusy=false;beep(true);
+      return fastShow({kind:"drink",token:o.token,clientName:o.clientName,saldo:orderBalance(o),drinks:fastDrinksPending(o)},0);
+    }
+    return redeemOrder(o,[{drinkId:item.drinkId,qty:1}],uid("rapido_")).then(function(){
+      ui.fastBusy=false;fastSuccess(orderByToken(o.token)||o,item);
+    });
+  }).catch(function(e){ui.fastBusy=false;fastError(e.message||"Não consegui liberar. Tente de novo.")});
+}
+function fastPlusOne(){
+  var f=ui.fastLast;if(!f||ui.fastBusy)return;
+  var o=orderByToken(f.token);if(!o)return;
+  var item=(o.items||[]).find(function(i){return i.drinkId===f.drinkId});
+  if(!item||(item.qty-(item.redeemed||0))<=0){beep(false);return toast("Sem saldo de "+f.drinkName+" para liberar outra.","err")}
+  ui.fastBusy=true;
+  redeemOrder(o,[{drinkId:f.drinkId,qty:1}],uid("rapido_")).then(function(){
+    ui.fastBusy=false;fastSuccess(orderByToken(o.token)||o,item);
+  }).catch(function(e){ui.fastBusy=false;fastError(e.message)});
+}
+function fastUndo(){
+  var f=ui.fastLast;if(!f||ui.fastBusy)return;
+  var o=orderByToken(f.token);if(!o)return;
+  ui.fastBusy=true;
+  undoRedeem(o,f.drinkId).then(function(){
+    ui.fastBusy=false;ui.fastLast=null;clearTimeout(_fastTimer);ui.fastScreen=null;beep(true);render();
+    toast("Desfeito: a ficha de "+f.drinkName+" voltou para o saldo de "+f.clientName+".","ok");
+  }).catch(function(e){ui.fastBusy=false;toast(e.message,"err")});
+}
+function fastViewBalance(token){
+  clearTimeout(_fastTimer);ui.fastScreen=null;ui.fastPaused=true;
+  ui.barmanOrder=token;ui.barmanQty={};stopScanner();render();
+  var el=$("content");if(el)window.scrollTo(0,el.scrollHeight);
+}
+function fastQueueDrink(token,drinkId){
+  var o=orderByToken(token);if(!o||ui.busy)return;ui.busy=true;
+  queuePrep(o,drinkId).then(function(entry){
+    ui.busy=false;beep(true);clearTimeout(_fastTimer);ui.fastScreen=null;render();
+    toast(entry.name+" de "+entry.clientName+" entrou na fila de preparo.","ok");
+  }).catch(function(e){ui.busy=false;toast(e.message,"err");render()});
 }
 
 function barmanWalletHtml(o){
@@ -1122,7 +1475,9 @@ function barmanOpen(token){
   stopScanner();render();
 }
 function barmanLookup(){
-  var code=$("bm-code").value.trim(),name=norm($("bm-name").value.trim());
+  var code=$("bm-code").value.trim();
+  if(ui.fastMode&&code){$("bm-code").value="";handleFastCode(code);return}
+  var name=norm(($("bm-name")||{}).value||"");
   if(code){var o=state.orders.find(function(x){return x.code===code||x.token===code});
     if(o)return barmanOpen(o.token);return toast("Código não encontrado. Confira os 6 dígitos e tente de novo.","err")}
   if(name){var list=state.orders.filter(function(x){return norm(x.clientName).indexOf(name)>=0}).slice(0,10);
@@ -1141,15 +1496,18 @@ function barmanRedeem(){
     toast(r.already?"Liberação já registrada (sem baixar de novo).":"Liberado: "+r.items.map(function(i){return i.qty+"× "+i.name}).join(", "),"ok");
   }).catch(function(e){ui.busy=false;beep(false);toast(e.message,"err")});
 }
-function startScanner(){
+function startScanner(fast){
   var el=$("scanner");if(!el)return;el.style.display="block";
-  if(typeof Html5Qrcode==="undefined"){toast("Leitor de câmera não carregou (internet?). Use o código manual.","err");return}
+  if(typeof Html5Qrcode==="undefined"){if(!fast)toast("Leitor de câmera não carregou (internet?). Use o código manual.","err");return}
   stopScanner();
   scanner=new Html5Qrcode("scanner");
   scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:240,height:240}},
-    function(text){stopScanner();var o=state.orders.find(function(x){return x.token===text||x.code===text});
-      if(o)barmanOpen(o.token);else{toast("QR não reconhecido como carteira VIP Fichas.","err");render()}},
-    function(){}).catch(function(){toast("Não consegui abrir a câmera. Permita o acesso ou use o código manual.","err")});
+    function(text){
+      if(fast||ui.fastMode){handleFastCode(text);return}
+      stopScanner();var o=state.orders.find(function(x){return x.token===text||x.code===text});
+      if(o)barmanOpen(o.token);else{toast("QR não reconhecido como carteira VIP Fichas.","err");render()}
+    },
+    function(){}).catch(function(){scanner=null;toast("Não consegui abrir a câmera. Permita o acesso ou use o código manual.","err")});
 }
 function stopScanner(){if(scanner){try{scanner.stop().catch(function(){})}catch(e){}scanner=null}}
 
@@ -1159,7 +1517,7 @@ function viewBebidas(){
     +'<div class="card"><div class="tablewrap"><table><tr><th>Bebida</th><th>Categoria</th><th>Preço</th><th>Custo</th><th>Estoque</th><th>Status</th><th>Ações</th></tr>'
     +state.drinks.map(function(d){var cat=catById(d.categoryId);
       return '<tr><td>'+(d.photo?'<img class="thumb" src="'+d.photo+'" alt="">':'<span class="thumb">'+drinkIcon(d)+'</span>')+' <b>'+esc(d.name)+'</b><div class="small muted">'+esc(d.description||"")+'</div></td>'
-      +'<td>'+esc(cat?cat.name:"—")+'</td><td><b>'+money(d.price)+'</b></td><td>'+(d.cost?money(d.cost):"—")+'</td>'
+      +'<td>'+esc(cat?cat.name:"—")+'<div>'+(needsPrep(d)?'<span class="badge warn">Precisa preparar</span>':'<span class="badge ok">Pronta</span>')+'</div></td><td><b>'+money(d.price)+'</b></td><td>'+(d.cost?money(d.cost):"—")+'</td>'
       +'<td>'+d.stock+(d.stock<=(d.minStock||0)?' <span class="badge err">baixo</span>':"")+'</td>'
       +'<td>'+(d.active===false?'<span class="badge err">Inativa</span>':d.stock<=0?'<span class="badge warn">Esgotada</span>':'<span class="badge ok">À venda</span>')+'</td>'
       +'<td><div class="row"><button class="btn small" onclick="editDrink(\''+d.id+'\')">'+icon("editar")+' Editar</button>'
@@ -1181,6 +1539,7 @@ function editDrink(id){
     +(id?"":'<div class="field"><label>Estoque inicial</label><input id="dr-stock" inputmode="numeric" value="0"></div>')
     +'<div class="field"><label>Foto da bebida (opcional)</label><input type="file" accept="image/*" onchange="readPhoto(this,function(url){ui._drinkPhoto=url;toast(\'Foto carregada\',\'ok\')})">'
     +(d.photo?'<div style="margin-top:8px"><img class="thumb" src="'+d.photo+'" alt=""> <button class="btn small" onclick="ui._drinkPhoto=\'\';toast(\'Foto removida ao salvar\')">Remover foto</button></div>':"")+'</div>'
+    +'<label class="switch-row"><input type="checkbox" id="dr-prep" '+(needsPrep(d)?"checked":"")+'><span><b>Precisa preparar</b><div class="small muted">Drink que o barman monta: vai para a fila de preparo e não libera sozinho no Balcão Rápido. Cerveja e bebida pronta: deixe desligado.</div></span></label>'
     +'<label class="switch-row"><input type="checkbox" id="dr-active" '+(d.active!==false?"checked":"")+'><span><b>À venda no catálogo</b><div class="small muted">Desligue para esconder sem excluir.</div></span></label>'
     +'<div style="height:12px"></div><button class="btn primary big" onclick="saveDrink()">'+icon("salvar")+' Salvar bebida</button>');
 }
@@ -1192,7 +1551,7 @@ function saveDrink(){
   var d=existing||{id:id,stock:clampInt(($("dr-stock")||{}).value,0,1000000),sort:state.drinks.length};
   d.name=name;d.categoryId=$("dr-cat").value;d.icon=$("dr-icon").value||"cerveja";
   d.description=$("dr-desc").value.trim();d.price=price;d.cost=parseMoney($("dr-cost").value);
-  d.minStock=clampInt($("dr-min").value,0,1000000);d.photo=ui._drinkPhoto||"";d.active=$("dr-active").checked;
+  d.minStock=clampInt($("dr-min").value,0,1000000);d.photo=ui._drinkPhoto||"";d.active=$("dr-active").checked;d.prep=$("dr-prep").checked;
   if(!existing){state.drinks.push(d);
     if(d.stock>0)state.movements.unshift({id:uid("mov_"),drinkId:d.id,drinkName:d.name,type:"entrada",qty:d.stock,reason:"Estoque inicial",operator:operatorName(),createdAt:Date.now(),balanceAfter:d.stock});}
   save();closeModal();toast("Bebida salva.","ok");
@@ -1216,9 +1575,9 @@ function readPhoto(input,cb){
 }
 function viewCategorias(){
   return '<div class="toolbar"><h2 class="grow">'+icon("tag")+' Categorias</h2><button class="btn primary" onclick="editCat(null)">'+icon("mais")+' Nova categoria</button></div>'
-    +'<div class="card"><div class="tablewrap"><table><tr><th>Categoria</th><th>Bebidas</th><th>Status</th><th>Ações</th></tr>'
+    +'<div class="card"><div class="tablewrap"><table><tr><th>Categoria</th><th>Bebidas</th><th>Preparo</th><th>Status</th><th>Ações</th></tr>'
     +state.categories.map(function(c){var n=state.drinks.filter(function(d){return d.categoryId===c.id}).length;
-      return '<tr><td><b>'+catIcon(c)+" "+esc(c.name)+'</b></td><td>'+n+'</td>'
+      return '<tr><td><b>'+catIcon(c)+" "+esc(c.name)+'</b></td><td>'+n+'</td><td>'+(catNeedsPrep(c)?'<span class="badge warn">Precisa preparar</span>':'<span class="badge ok">Pronta</span>')+'</td>'
       +'<td>'+(c.active===false?'<span class="badge err">Oculta</span>':'<span class="badge ok">Visível</span>')+'</td>'
       +'<td><div class="row"><button class="btn small" onclick="editCat(\''+c.id+'\')">'+icon("editar")+' Editar</button>'
       +'<button class="btn small danger" onclick="deleteCat(\''+c.id+'\')">'+icon("excluir")+' Excluir</button></div></td></tr>'}).join("")
@@ -1229,6 +1588,7 @@ function editCat(id){
   openModal(modalHead(id?"Editar categoria":"Nova categoria")
     +'<div class="field"><label>Nome *</label><input id="cat-name" value="'+esc(c.name)+'"></div>'
     +'<div class="field"><label>Ícone</label><select id="cat-icon">'+iconOptions(catIconName(c))+'</select></div>'
+    +'<label class="switch-row"><input type="checkbox" id="cat-prep" '+(catNeedsPrep(c)?"checked":"")+'><span><b>Bebidas desta categoria precisam preparar</b><div class="small muted">Padrão das bebidas novas e das que não têm ajuste próprio.</div></span></label>'
     +'<label class="switch-row"><input type="checkbox" id="cat-active" '+(c.active!==false?"checked":"")+'><span><b>Visível no catálogo</b></span></label>'
     +'<div style="height:12px"></div><button class="btn primary big" onclick="saveCat()">'+icon("salvar")+' Salvar categoria</button>');
 }
@@ -1236,7 +1596,7 @@ function saveCat(){
   var name=$("cat-name").value.trim();if(!name)return toast("Digite o nome da categoria.","err");
   var id=ui.editingCat==="novo"?uid("cat_"):ui.editingCat;
   var c=catById(id)||{id:id,sort:state.categories.length};
-  c.name=name;c.icon=$("cat-icon").value||"cerveja";c.active=$("cat-active").checked;
+  c.name=name;c.icon=$("cat-icon").value||"cerveja";c.active=$("cat-active").checked;c.prep=$("cat-prep").checked;
   if(!catById(id))state.categories.push(c);
   save();closeModal();toast("Categoria salva.","ok");
 }
@@ -1348,7 +1708,7 @@ function viewPedidos(){
 function viewResgates(){
   return '<h2>'+icon("checkCirculo")+' Bebidas liberadas no balcão</h2><div class="card">'
     +(state.redemptions.length?'<div class="tablewrap"><table><tr><th>Data</th><th>Cliente</th><th>Pedido</th><th>Bebidas liberadas</th><th>Barman</th></tr>'
-      +state.redemptions.slice(0,100).map(function(r){return '<tr><td class="small">'+fmtDate(r.createdAt)+'</td><td><b>'+esc(r.clientName)+'</b></td><td>'+esc(r.orderCode)+'</td><td>'+r.items.map(function(i){return i.qty+"× "+esc(i.name)}).join(", ")+'</td><td>'+esc(r.operator||"")+'</td></tr>'}).join("")
+      +state.redemptions.slice(0,100).map(function(r){return '<tr><td class="small">'+fmtDate(r.createdAt)+'</td><td><b>'+esc(r.clientName)+'</b></td><td>'+esc(r.orderCode)+'</td><td>'+r.items.map(function(i){return (r.type==="estorno"?"desfez 1× ":i.qty+"× ")+esc(i.name)}).join(", ")+(r.type==="estorno"?' <span class="badge warn">estorno</span>':"")+'</td><td>'+esc(r.operator||"")+'</td></tr>'}).join("")
       +'</table></div>':'<p class="muted">Nenhum resgate ainda.</p>')+'</div>';
 }
 function reportData(day){
@@ -1590,8 +1950,8 @@ function loadPublicCatalog(){
   fs.db.collection("catalogoPublico").onSnapshot(function(snap){
     var drinks=[],cats=[];
     snap.forEach(function(d){var o=d.data();
-      if(o.kind==="categoria")cats.push({id:o.id,name:o.name,icon:o.icon,active:o.active!==false,sort:o.sort||0});
-      else drinks.push({id:o.id,name:o.name,categoryId:o.categoryId,description:o.description||"",price:o.price,icon:o.icon||"cerveja",photo:o.photo||"",active:o.active!==false,stock:o.available?999:0,minStock:0,sort:o.sort||0});
+      if(o.kind==="categoria")cats.push({id:o.id,name:o.name,icon:o.icon,prep:o.prep,active:o.active!==false,sort:o.sort||0});
+      else drinks.push({id:o.id,name:o.name,categoryId:o.categoryId,description:o.description||"",price:o.price,icon:o.icon||"cerveja",prep:o.prep,photo:o.photo||"",active:o.active!==false,stock:o.available?999:0,minStock:0,sort:o.sort||0});
     });
     if(drinks.length)state.drinks=drinks;
     if(cats.length)state.categories=cats;
@@ -1608,11 +1968,26 @@ function init(){
     return;
   }
   render();
+  document.addEventListener("keydown",function(e){
+    if(e.key!=="Escape")return;
+    if($("walletfull")){closeWalletFull();return}
+    if(window.innerWidth<=820&&ui.sidebarOpen){ui.sidebarOpen=false;render()}
+  });
+  setInterval(function(){
+    if(ui.view!=="barman"||!sessionUser())return;
+    if(!prepQueueAll().length&&!(ui.fastLast&&Date.now()-ui.fastLast.at<=10000))return;
+    var ae=document.activeElement;
+    if(ae&&(ae.tagName==="INPUT"||ae.tagName==="TEXTAREA"||ae.tagName==="SELECT"))return;
+    render();
+  },20000);
 }
 if(typeof module!=="undefined"&&module.exports){
   module.exports={pixPayload:pixPayload,pixValid:pixValid,crc16:crc16,seedState:seedState,
     cartItems:cartItems,itemsTotal:itemsTotal,createOrder:createOrder,applyConfirm:applyConfirm,
     applyRedeem:applyRedeem,orderBalance:orderBalance,FIRESTORE_RULES:FIRESTORE_RULES,
+    needsPrep:needsPrep,catNeedsPrep:catNeedsPrep,itemNeedsPrep:itemNeedsPrep,pickFastItem:pickFastItem,
+    applyQueuePrep:applyQueuePrep,applyDeliverPrep:applyDeliverPrep,applyRemovePrep:applyRemovePrep,
+    applyUndoRedeem:applyUndoRedeem,prepQueueAll:prepQueueAll,queuedQty:queuedQty,
     getState:function(){return state},setState:function(s){state=s},parseFirebaseConfig:parseFirebaseConfig,fsErr:fsErr,migrateConfig:migrateConfig,DEFAULT_FIREBASE_CONFIG:DEFAULT_FIREBASE_CONFIG,DEFAULT_CATALOG_URL:DEFAULT_CATALOG_URL,VIP_VERSION:VIP_VERSION};
 }
 if(typeof document!=="undefined")document.addEventListener("DOMContentLoaded",init);
