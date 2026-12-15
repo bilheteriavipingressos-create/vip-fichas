@@ -181,14 +181,14 @@ body.light h2 .ic,body.light h3 .ic,body.light .drink .photo .ic,body.light .thu
 <div id="toast" role="status"></div>
 <script>
 "use strict";
-/* VIP Fichas 1.9 — fichas virtuais de bebidas: catálogo do cliente,
+/* VIP Fichas 1.10 — fichas virtuais de bebidas: catálogo do cliente,
    Pix por QR Code na tela, QR carteira com saldo, barman, caixa e
    backend completo. Firebase do projeto vipfichas-990f4 já embutido
    como padrão (configuração pública, não é senha): sistema e catálogo
    abrem ligados a ele. Se banco/Auth/regras ainda não estiverem
    prontos no console, o sistema orienta os passos e mantém o modo
    local de teste acessível, sem prender o operador fora. */
-var VIP_VERSION="1.9";
+var VIP_VERSION="1.10";
 var DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyByYvO4Zuao_GTEPoAWpWZE83Ji1FQPDEA",authDomain:"vipfichas-990f4.firebaseapp.com",projectId:"vipfichas-990f4",storageBucket:"vipfichas-990f4.firebasestorage.app",messagingSenderId:"551415446693",appId:"1:551415446693:web:5a001557b6a9426122a14c"};
 var DEFAULT_FIREBASE_CONFIG_TEXT=JSON.stringify(DEFAULT_FIREBASE_CONFIG,null,2);
 var DEFAULT_CATALOG_URL="https://bilheteriavipingressos-create.github.io/vip-fichas/index.html";
@@ -286,11 +286,11 @@ function openHelp(){
     +'<li>Confirme e entregue o QR Code (impresso ou na tela).</li></ol>'
     +'<p class="small muted">No Pix, mostre o QR Code na tela e só confirme depois de ver o pagamento recebido.</p>'
     +'<h3>'+icon("drink")+' Barman — liberar bebida</h3><ol>'
-    +'<li>Ligue o <b>Modo Balcão Rápido</b>: a câmera fica aberta e, ao ler o QR do cliente, abre no centro da tela a caixa com <b>todos os itens dele</b>. Nada é liberado ainda.</li>'
+    +'<li>Toque em <b>Ler QR Code do cliente</b> (ou ligue o <b>Modo Balcão Rápido</b> para a câmera ficar aberta): ao ler o QR, toca um <b>bip</b> e abre no centro da tela a caixa com <b>todos os itens dele</b>. Nada é liberado ainda. Vale também para o código de 6 dígitos e a busca pelo nome.</li>'
     +'<li>Use os botões <b>−</b> e <b>+</b> para escolher a quantidade de cada item (1 cerveja já vem marcada) e toque em <b>Liberar</b>. Se não for liberar agora, toque em <b>Cancelar</b> — isso não cancela o pedido do cliente.</li>'
     +'<li>Errou depois de liberar? Toque em <b>Desfazer</b> (desfaz a liberação inteira). Quer mais uma? Toque em <b>+1</b> na barra verde.</li>'
     +'<li>Item marcado <b>Precisa preparar</b> vai para a <b>fila de preparo</b> ao liberar: quando ficar pronto, toque em <b>Pronto — entregar</b>.</li></ol>'
-    +'<p class="small muted">Sem o modo rápido: toque em Ler QR Code (ou digite o código de 6 dígitos), confira o saldo, toque em + e em Liberar.</p>'
+    +'<p class="small muted">Bips: um curto ao ler o QR, outro ao liberar e um grave se algo estiver errado (sem saldo, não pago ou QR inválido). No modo rápido, depois de liberar a câmera volta sozinha; no modo normal, toque em Ler QR Code para o próximo cliente.</p>'
     +'<h3>'+icon("carrinho")+' Cliente — comprar pelo catálogo</h3><ol>'
     +'<li>O cliente escolhe as fichas no catálogo e paga no Pix.</li>'
     +'<li>Ele toca em <b>Já paguei</b> e o caixa confere o pagamento.</li>'
@@ -335,7 +335,20 @@ function byNewest(list){
 function norm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
 function clampInt(v,min,max){v=parseInt(v,10);if(isNaN(v))v=min;return Math.max(min,Math.min(max,v))}
 function toast(msg,kind){var t=$("toast");if(!t)return;t.textContent=msg;t.className=kind||"";t.style.display="block";clearTimeout(t._h);t._h=setTimeout(function(){t.style.display="none"},3600)}
-function beep(ok){try{var C=window.AudioContext||window.webkitAudioContext;if(C){var ctx=new C(),o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=ok?880:220;o.connect(g);g.connect(ctx.destination);g.gain.value=.12;o.start();o.stop(ctx.currentTime+.18)}}catch(e){} if(navigator.vibrate)navigator.vibrate(ok?[60,40,60]:[200])}
+/* Bips do balcão (1.10): "scan" = leu o QR (curto e agudo), true =
+   liberou (sucesso), false = erro (grave). Um único AudioContext,
+   criado/retomado no gesto do atendente (abrir a câmera, ligar o modo
+   rápido, buscar) para o navegador não bloquear o som da leitura. */
+var _audioCtx=null,_lastBeep="";
+function unlockAudio(){try{var C=typeof window!=="undefined"&&(window.AudioContext||window.webkitAudioContext);if(!C)return null;if(!_audioCtx)_audioCtx=new C();if(_audioCtx.state==="suspended"&&_audioCtx.resume)_audioCtx.resume();return _audioCtx}catch(e){return null}}
+function beep(kind){
+  var scan=kind==="scan",ok=kind===true;
+  _lastBeep=scan?"scan":(ok?"ok":"err");
+  try{var ctx=unlockAudio();if(ctx){var o=ctx.createOscillator(),g=ctx.createGain();
+    o.frequency.value=scan?1320:(ok?880:220);o.connect(g);g.connect(ctx.destination);
+    g.gain.value=.12;o.start();o.stop(ctx.currentTime+(scan?.09:.18))}}catch(e){}
+  try{if(typeof navigator!=="undefined"&&navigator.vibrate)navigator.vibrate(scan?[60]:(ok?[60,40,60]:[200]))}catch(e){}
+}
 async function sha256(text){try{if(crypto&&crypto.subtle){var buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));return Array.prototype.map.call(new Uint8Array(buf),function(b){return("0"+b.toString(16)).slice(-2)}).join("")}}catch(e){} var h=5381;for(var i=0;i<text.length;i++)h=((h<<5)+h+text.charCodeAt(i))>>>0;return "fb"+h.toString(16)}
 /* ---------- Pix BR Code (estático, valor exato) ---------- */
 function pixField(id,value){value=String(value);return id+("0"+value.length).slice(-2)+value}
@@ -1543,7 +1556,7 @@ function fastScreenHtml(){
       +(f.drinks&&f.drinks.length?'<div class="fd-items"><div class="who" style="text-align:center">Ele também tem drink para preparar:</div>'+fastDrinkBtns(f)+'</div>':"")
       +'<div class="fd-foot"><div class="fastbtns">'
       +'<button class="btn" onclick="fastUndo()">'+icon("atualizar")+' Desfazer</button>'
-      +'<button class="btn liberar" onclick="fastDismiss()">'+icon("camera")+' Voltar à câmera</button>'
+      +'<button class="btn liberar" onclick="fastDismiss()">'+icon("camera")+(ui.fastMode?" Voltar à câmera":" Voltar ao Barman")+'</button>'
       +'</div></div>');
   }
   var o2=f.token?orderByToken(f.token):null;
@@ -1574,14 +1587,14 @@ function viewBarman(){
     +'<div class="card section">'+fastToggleHtml()
     +(fast&&ui.fastPaused?'<div style="height:12px"></div><button class="btn primary big" onclick="fastResume()">'+icon("camera")+' Voltar ao Balcão Rápido (câmera)</button>':"")
     +fastScreenHtml()
-    +(fast&&!ui.fastPaused&&!ui.fastScreen?fastBarHtml():"")
+    +(!ui.fastScreen?fastBarHtml():"")
     +((!fast||!ui.fastPaused)&&!ui.fastScreen?'<div style="height:12px"></div>'
       +(fast?'<div id="scanner-slot"></div><div id="scanner" style="display:none"></div>'
             :'<button class="btn primary big" onclick="startScanner()">'+icon("camera")+' Ler QR Code do cliente</button><div id="scanner" style="display:none;margin-top:12px"></div>'
               +'<div class="center" style="margin-top:8px"><button class="btn small ghost" onclick="stopScanner();render()">Parar câmera</button></div>')
-      +'<div class="field" style="margin-top:12px"><label>'+(fast?"Ou digite o código de 6 dígitos (abre os itens do cliente)":"Sem câmera? Digite o código de 6 dígitos")+'</label><input id="bm-code" class="biginput" inputmode="numeric" placeholder="123456" onkeydown="if(event.key===\'Enter\')barmanLookup()"></div>'
+      +'<div class="field" style="margin-top:12px"><label>'+(fast?"Ou digite o código de 6 dígitos (abre os itens do cliente)":"Sem câmera? Digite o código de 6 dígitos (abre os itens do cliente)")+'</label><input id="bm-code" class="biginput" inputmode="numeric" placeholder="123456" onkeydown="if(event.key===\'Enter\')barmanLookup()"></div>'
       +(fast?"":'<div class="field"><label>Ou busque pelo nome do cliente</label><input id="bm-name" placeholder="Nome do cliente"></div>')
-      +'<button class="btn big" onclick="barmanLookup()">'+icon("buscar")+(fast?" Abrir itens pelo código":" Buscar")+'</button><div id="bm-results"></div>'
+      +'<button class="btn big" onclick="barmanLookup()">'+icon("buscar")+" Abrir itens pelo código"+(fast?"":" / nome")+'</button><div id="bm-results"></div>'
       :"")
     +'</div>'
     +prepQueueHtml()
@@ -1592,6 +1605,7 @@ function viewBarman(){
 }
 var _fastTimer=null,_fastBarTimer=null,_lastFastRelease={token:"",code:"",at:0};
 function toggleFastMode(){
+  unlockAudio();
   ui.fastMode=!ui.fastMode;ui.fastScreen=null;ui.fastPaused=false;
   try{localStorage.setItem("vipfichas_fast",ui.fastMode?"1":"0")}catch(e){}
   if(!ui.fastMode)stopScanner();
@@ -1641,7 +1655,10 @@ function findOrderFast(code){
   }
   return Promise.resolve(null);
 }
-function handleFastCode(raw){
+/* Leitura do QR/código nos DOIS modos (1.10): Balcão Rápido ligado ou
+   escaneamento normal, o comportamento é o mesmo — bip de leitura e
+   caixa de diálogo central com os itens do cliente. */
+function handleFastCode(raw,viaScan){
   var code=String(raw||"").trim();
   /* Aviso aberto na tela: leitura repetida não empilha nem libera. */
   if(!code||ui.fastBusy||ui.fastScreen)return;
@@ -1671,9 +1688,11 @@ function handleFastCode(raw){
       pre=prepItems[0]||null;
     }
     if(pre)qty[pre.drinkId]=1;
-    try{if(typeof navigator!=="undefined"&&navigator.vibrate)navigator.vibrate(60)}catch(e){}
+    /* Bip de leitura ao abrir a caixa de itens (QR ou código; pela
+       busca por nome não toca). Erro tem bip próprio, grave. */
+    if(viaScan!==false)beep("scan");
     return fastShow({kind:"confirm",token:o.token,code:o.code,clientName:o.clientName,
-      qty:qty,busy:false,queueBusy:""},0);
+      qty:qty,busy:false,queueBusy:"",normal:!ui.fastMode},0);
   }).catch(function(e){ui.fastBusy=false;if(!ui.fastScreen)fastError(e.message||"Não consegui abrir o aviso. Tente de novo.")});
 }
 /* Botao Liberar do dialogo: so agora baixa os itens prontos escolhidos
@@ -1720,7 +1739,7 @@ function fastUndo(){
   }).catch(function(e){ui.fastBusy=false;toast(e.message,"err")});
 }
 function fastViewBalance(token){
-  clearTimeout(_fastTimer);ui.fastScreen=null;ui.fastPaused=true;
+  clearTimeout(_fastTimer);ui.fastScreen=null;if(ui.fastMode)ui.fastPaused=true;
   ui.barmanOrder=token;ui.barmanQty={};stopScanner();render();
   var el=$("content");if(el)window.scrollTo(0,el.scrollHeight);
 }
@@ -1769,18 +1788,22 @@ function barmanOpen(token){
   if(o.items.length===1&&o.status==="pago")ui.barmanQty[o.items[0].drinkId]=Math.min(1,orderBalance(o));
   stopScanner();render();
 }
+/* Código de 6 dígitos e busca por nome (1.10): abrem a MESMA caixa de
+   diálogo de itens do escaneamento, nos dois modos. O bip de leitura
+   toca ao encontrar a carteira pelo código; pela lista de nomes não
+   (o atendente já está olhando a tela). */
 function barmanLookup(){
+  unlockAudio();
   var code=$("bm-code").value.trim();
-  if(ui.fastMode&&code){$("bm-code").value="";handleFastCode(code);return}
+  if(code){$("bm-code").value="";handleFastCode(code);return}
   var name=norm(($("bm-name")||{}).value||"");
-  if(code){var o=state.orders.find(function(x){return x.code===code||x.token===code});
-    if(o)return barmanOpen(o.token);return toast("Código não encontrado. Confira os 6 dígitos e tente de novo.","err")}
   if(name){var list=byNewest(state.orders.filter(function(x){return norm(x.clientName).indexOf(name)>=0})).slice(0,10);
     $("bm-results").innerHTML=list.length?list.map(function(x){
-      return '<div class="row" style="margin-top:8px"><span class="grow"><b>'+esc(x.clientName)+'</b> · '+esc(x.code)+" · saldo "+orderBalance(x)+'</span>'+orderStatusBadge(x)+'<button class="btn small primary" onclick="barmanOpen(\''+x.token+'\')">Abrir</button></div>'}).join("")
+      return '<div class="row" style="margin-top:8px"><span class="grow"><b>'+esc(x.clientName)+'</b> · '+esc(x.code)+" · saldo "+orderBalance(x)+'</span>'+orderStatusBadge(x)+'<button class="btn small primary" onclick="barmanOpenDialog(\''+x.token+'\')">Abrir itens</button></div>'}).join("")
       :'<p class="muted" style="margin-top:8px">Nenhum cliente encontrado.</p>';return}
   toast("Digite o código de 6 dígitos ou o nome do cliente.","err");
 }
+function barmanOpenDialog(token){unlockAudio();handleFastCode(token,false)}
 function barmanRedeem(){
   var o=orderByToken(ui.barmanOrder);if(!o||ui.busy)return;
   var selections=Object.keys(ui.barmanQty).map(function(id){var it=o.items.find(function(i){return i.drinkId===id});
@@ -1793,15 +1816,17 @@ function barmanRedeem(){
   }).catch(function(e){ui.busy=false;beep(false);toast(e.message,"err")});
 }
 function startScanner(fast){
+  unlockAudio();
   var el=$("scanner");if(!el)return;el.style.display="block";
   if(typeof Html5Qrcode==="undefined"){if(!fast)toast("Leitor de câmera não carregou (internet?). Use o código manual.","err");return}
   stopScanner();
   scanner=new Html5Qrcode("scanner");
   scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:240,height:240}},
     function(text){
-      if(fast||ui.fastMode){handleFastCode(text);return}
-      stopScanner();var o=state.orders.find(function(x){return x.token===text||x.code===text});
-      if(o)barmanOpen(o.token);else{toast("QR não reconhecido como carteira VIP Fichas.","err");render()}
+      /* Mesmo comportamento nos dois modos (1.10): bip de leitura +
+         caixa de diálogo com os itens do cliente (handleFastCode
+         pausa a câmera e não empilha leitura repetida). */
+      handleFastCode(text);
     },
     function(){}).catch(function(){scanner=null;toast("Não consegui abrir a câmera. Permita o acesso ou use o código manual.","err")});
 }
@@ -2284,7 +2309,7 @@ if(typeof module!=="undefined"&&module.exports){
     needsPrep:needsPrep,catNeedsPrep:catNeedsPrep,itemNeedsPrep:itemNeedsPrep,pickFastItem:pickFastItem,
     applyQueuePrep:applyQueuePrep,applyDeliverPrep:applyDeliverPrep,applyRemovePrep:applyRemovePrep,
     applyUndoRedeem:applyUndoRedeem,applyFastRelease:applyFastRelease,applyUndoFast:applyUndoFast,prepQueueAll:prepQueueAll,queuedQty:queuedQty,sortedWalletItems:sortedWalletItems,fastItemMax:fastItemMax,fastSelections:fastSelections,fastQtyChange:fastQtyChange,fastDialogItemsHtml:fastDialogItemsHtml,
-    handleFastCode:handleFastCode,fastConfirmRelease:fastConfirmRelease,fastCancel:fastCancel,fastQueueDrink:fastQueueDrink,fastPlusOne:fastPlusOne,fastUndo:fastUndo,fastScreenHtml:fastScreenHtml,viewBarman:viewBarman,getUi:function(){return ui},
+    handleFastCode:handleFastCode,fastConfirmRelease:fastConfirmRelease,fastCancel:fastCancel,fastDismiss:fastDismiss,fastQueueDrink:fastQueueDrink,fastPlusOne:fastPlusOne,fastUndo:fastUndo,fastScreenHtml:fastScreenHtml,viewBarman:viewBarman,barmanLookup:barmanLookup,barmanOpenDialog:barmanOpenDialog,beep:beep,unlockAudio:unlockAudio,lastBeep:function(){return _lastBeep},getUi:function(){return ui},
     getState:function(){return state},setState:function(s){state=s},parseFirebaseConfig:parseFirebaseConfig,fsErr:fsErr,migrateConfig:migrateConfig,DEFAULT_FIREBASE_CONFIG:DEFAULT_FIREBASE_CONFIG,DEFAULT_CATALOG_URL:DEFAULT_CATALOG_URL,VIP_VERSION:VIP_VERSION};
 }
 if(typeof document!=="undefined")document.addEventListener("DOMContentLoaded",init);

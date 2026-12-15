@@ -1,4 +1,4 @@
-# VIP Fichas 1.9
+# VIP Fichas 1.10
 
 Sistema de venda de fichas virtuais de cerveja e outras bebidas para bar
 com bastante movimento. O cliente entra no catálogo, coloca as fichas no
@@ -13,7 +13,7 @@ baixar o saldo (retirada parcial permitida).
 | `index.html` | Sistema completo (Painel, Catálogo, Caixa, Barman, Bebidas, Categorias, Estoque, Clientes, Pedidos/Carteiras, Resgates, Relatórios, Usuários, Configurações). Pronto para GitHub Pages. |
 | `catalogo.html` | Catálogo público do cliente (mesma base, modo cliente: sem Admin/Barman). Publicado em https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html (sistema em https://bilheteriavipingressos-create.github.io/vip-fichas/) |
 | `firestore.rules` | Regras de segurança do Firestore (também copiáveis em Configurações → Banco de dados Firestore). |
-| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.9 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
+| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.10 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
 
 ## Como funciona
 
@@ -46,12 +46,16 @@ baixar o saldo (retirada parcial permitida).
   futura com provedor Pix (Mercado Pago/Efí/Asaas + webhook). No modo
   local de demonstração há um botão claramente identificado para simular
   a confirmação e testar.
-- **Barman:** leitura do QR pela câmera, código manual, busca por
-  cliente/código, saldo, liberação parcial/total com transação, sem saldo
-  negativo nem baixa duplicada, beep/vibração e últimas liberações.
+- **Barman:** leitura do QR pela câmera, código manual e busca por nome
+  abrem todos a mesma **caixa de diálogo central com os itens do
+  cliente** (ver abaixo), com **bip de leitura** ao ler o QR/código, bip
+  de sucesso ao liberar e bip grave em erro (sem saldo/não pago/QR
+  inválido), além de vibração e últimas liberações. Liberação
+  parcial/total com transação, sem saldo negativo nem baixa duplicada.
 - **Modo Balcão Rápido (1.5, confirmação na 1.8, diálogo de itens na
-  1.9):** interruptor na tela do Barman (preferência lembrada no
-  aparelho). Ligado, a câmera fica aberta continuamente e ao ler o QR
+  1.9, mesmo diálogo + bip no escaneamento normal na 1.10):**
+  interruptor na tela do Barman (preferência lembrada no aparelho).
+  Ligado, a câmera fica aberta continuamente e ao ler o QR
   (ou digitar o código de 6 dígitos) abre uma **caixa de diálogo no
   centro da tela com todos os itens do cliente** — nome, código, saldo
   de cada item e botões grandes **− / quantidade / +** para escolher
@@ -75,8 +79,15 @@ baixar o saldo (retirada parcial permitida).
   aberta não empilha nem libera; mesmo QR relido em menos de 3s
   **depois de liberar** não baixa outra. Sem saldo/não pago/vencido/
   inválido: caixa central fixa com o motivo e os itens da carteira,
-  até tocar em Cancelar. O modo manual continua ao desligar o
-  interruptor.
+  até tocar em Cancelar. **Desligado (escaneamento normal), o
+  comportamento é o mesmo:** tocar em "Ler QR Code do cliente" (ou
+  digitar o código de 6 dígitos, ou buscar pelo nome e tocar em "Abrir
+  itens") abre a mesma caixa de diálogo, com bip curto de leitura ao
+  ler o QR/código; ao liberar, a tela "Liberado!" volta para a tela do
+  Barman (botão "Voltar ao Barman") em vez de reabrir a câmera sozinha,
+  e a barra de 10s com +1/Desfazer/Ver saldo também aparece. O bip usa
+  um único AudioContext desbloqueado no gesto de abrir a câmera/ligar o
+  modo rápido/buscar, para o navegador não bloquear o som.
 - **Cerveja x drink (1.5):** bebida e categoria têm o campo **Precisa
   preparar** (padrão: Drinks/Destilados sim; Cervejas/Sem álcool/Combos
   não; dados antigos usam o padrão da categoria). O Balcão Rápido nunca
@@ -180,8 +191,11 @@ repositório, em arquivo local protegido).
   A versão 1.8 (Balcão Rápido com aviso fixo de confirmação: Liberar ou
   Cancelar) foi publicada e verificada no ar em 2026-12-15. A versão
   1.9 (diálogo central com todos os itens do cliente e quantidades
-  selecionáveis para retirada) está pronta localmente (sistema,
-  catálogo e APK) aguardando republicação pelo agente principal.
+  selecionáveis para retirada) foi publicada e verificada no ar em
+  2026-12-15. A versão 1.10 (mesmo diálogo de itens no escaneamento
+  normal do Barman, código de 6 dígitos e busca por nome, com bip de
+  leitura nos dois modos) está pronta localmente (sistema, catálogo e
+  APK) aguardando republicação pelo agente principal.
 - Em produção desde 2026-12-15: Firestore `vipfichas-990f4` criado,
   Authentication e-mail/senha ativo, domínio autorizado, regras
   publicadas, administrador criado e dados migrados (catálogo público
