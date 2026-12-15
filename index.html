@@ -150,14 +150,14 @@ body.light h2 .ic,body.light h3 .ic,body.light .drink .photo .ic,body.light .thu
 <div id="toast" role="status"></div>
 <script>
 "use strict";
-/* VIP Fichas 1.5 — fichas virtuais de bebidas: catálogo do cliente,
+/* VIP Fichas 1.6 — fichas virtuais de bebidas: catálogo do cliente,
    Pix por QR Code na tela, QR carteira com saldo, barman, caixa e
    backend completo. Firebase do projeto vipfichas-990f4 já embutido
    como padrão (configuração pública, não é senha): sistema e catálogo
    abrem ligados a ele. Se banco/Auth/regras ainda não estiverem
    prontos no console, o sistema orienta os passos e mantém o modo
    local de teste acessível, sem prender o operador fora. */
-var VIP_VERSION="1.5";
+var VIP_VERSION="1.6";
 var DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyByYvO4Zuao_GTEPoAWpWZE83Ji1FQPDEA",authDomain:"vipfichas-990f4.firebaseapp.com",projectId:"vipfichas-990f4",storageBucket:"vipfichas-990f4.firebasestorage.app",messagingSenderId:"551415446693",appId:"1:551415446693:web:5a001557b6a9426122a14c"};
 var DEFAULT_FIREBASE_CONFIG_TEXT=JSON.stringify(DEFAULT_FIREBASE_CONFIG,null,2);
 var DEFAULT_CATALOG_URL="https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html";
@@ -337,6 +337,13 @@ function isExpired(o){return o.expiresAt&&Date.now()>o.expiresAt&&orderBalance(o
 function catNeedsPrep(c){if(!c)return false;if(typeof c.prep==="boolean")return c.prep;return /drink|destilado/.test(norm(c.name||""))}
 function needsPrep(d){if(!d)return false;if(typeof d.prep==="boolean")return d.prep;return catNeedsPrep(catById(d.categoryId))}
 function itemNeedsPrep(i){var d=drinkById(i.drinkId);if(d)return needsPrep(d);if(typeof i.prep==="boolean")return i.prep;return /caipirinha|gin|drink|whisky|dose|destilado/.test(norm(i.name||""))}
+/* Carteira: itens com saldo primeiro (prontos antes de preparo),
+   zerados descem para o fim da lista (1.6). Ordem original desempatada. */
+function sortedWalletItems(items){return (items||[]).map(function(i,idx){return{i:i,idx:idx}}).sort(function(a,b){
+  var sa=a.i.qty-(a.i.redeemed||0),sb=b.i.qty-(b.i.redeemed||0);
+  var za=sa>0?0:1,zb=sb>0?0:1;if(za!==zb)return za-zb;
+  var pa=itemNeedsPrep(a.i)?1:0,pb=itemNeedsPrep(b.i)?1:0;if(pa!==pb)return pa-pb;
+  return a.idx-b.idx}).map(function(x){return x.i})}
 function queuedQty(o,drinkId){return (o.prepQueue||[]).filter(function(q){return q.drinkId===drinkId}).reduce(function(a,q){return a+(q.qty||1)},0)}
 function prepQueueAll(){var out=[];state.orders.forEach(function(o){(o.prepQueue||[]).forEach(function(q){out.push(Object.assign({},q,{token:o.token,code:o.code,clientName:q.clientName||o.clientName}))})});return out.sort(function(a,b){return a.createdAt-b.createdAt})}
 function pickFastItem(o){
@@ -1078,8 +1085,9 @@ function refreshWallet(token){
 }
 function walletHtml(o){
   var saldo=orderBalance(o);
-  var rows=o.items.map(function(i){var s=i.qty-(i.redeemed||0);
-    return '<div class="row"><span class="grow">'+esc(i.name)+'</span><span class="badge '+(s>0?"orange":"")+'">'+s+" restante(s)</span><span class='small muted'>de "+i.qty+"</span></div>"}).join("");
+  var rows=sortedWalletItems(o.items).map(function(i){var s=i.qty-(i.redeemed||0);
+    if(s<=0)return '<div class="row" style="opacity:.55"><span class="grow">'+esc(i.name)+'</span><span class="badge">Retirado</span><span class="small muted">de '+i.qty+"</span></div>";
+    return '<div class="row"><span class="grow">'+esc(i.name)+'</span><span class="badge orange">'+s+" restante(s)</span><span class='small muted'>de "+i.qty+"</span></div>"}).join("");
   var hist=state.redemptions.filter(function(r){return r.orderId===o.id}).map(function(r){
     return '<div class="small muted">'+fmtDate(r.createdAt)+" — "+r.items.map(function(i){return i.qty+"× "+esc(i.name)}).join(", ")+"</div>"}).join("");
   return '<div class="qrbox"><div data-qr="'+esc(o.token)+'" data-size="250"></div>'
@@ -1450,8 +1458,13 @@ function fastQueueDrink(token,drinkId){
 
 function barmanWalletHtml(o){
   if(o.status!=="pago")return '<div class="card section" style="border-color:var(--warn)"><h3>'+icon("alerta")+' '+esc(o.clientName)+' · '+esc(o.code)+'</h3><p>'+orderStatusBadge(o)+'</p><p class="muted">As fichas ainda não foram liberadas. Peça para o cliente pagar e aguardar a conferência do caixa.</p></div>';
+  /* item que zerou perde a quantidade selecionada (sem liberar fantasma) */
+  o.items.forEach(function(i){var saldo=i.qty-(i.redeemed||0);
+    if(saldo<=0)delete ui.barmanQty[i.drinkId];
+    else if((ui.barmanQty[i.drinkId]||0)>saldo)ui.barmanQty[i.drinkId]=saldo});
   var selecionadas=Object.keys(ui.barmanQty).reduce(function(a,k){return a+(ui.barmanQty[k]||0)},0);
-  var rows=o.items.map(function(i){var saldo=i.qty-(i.redeemed||0),q=ui.barmanQty[i.drinkId]||0;
+  var rows=sortedWalletItems(o.items).map(function(i){var saldo=i.qty-(i.redeemed||0),q=ui.barmanQty[i.drinkId]||0;
+    if(saldo<=0)return '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line);opacity:.55"><span class="grow"><b style="font-size:18px">'+esc(i.name)+'</b><div class="small muted">Saldo: 0 de '+i.qty+'</div></span><span class="badge">Retirado</span></div>';
     return '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line)"><span class="grow"><b style="font-size:18px">'+esc(i.name)+'</b><div class="small muted">Saldo: '+saldo+" de "+i.qty+'</div></span>'
       +'<div class="qty" style="margin:0"><button onclick="barmanQtyChange(\''+i.drinkId+'\',-1)" aria-label="Tirar uma">'+icon("menos")+'</button><div class="n" style="min-width:38px">'+q+'</div><button onclick="barmanQtyChange(\''+i.drinkId+'\',1)" aria-label="Adicionar uma">'+icon("mais")+'</button></div></div>'}).join("");
   return '<div class="card section" style="border-color:var(--orange)"><div class="row"><h3 class="grow">'+esc(o.clientName)+(o.table?" · Mesa "+esc(o.table):"")+'</h3><span class="badge orange">'+esc(o.code)+'</span></div>'
@@ -1488,7 +1501,8 @@ function barmanLookup(){
 }
 function barmanRedeem(){
   var o=orderByToken(ui.barmanOrder);if(!o||ui.busy)return;
-  var selections=Object.keys(ui.barmanQty).map(function(id){return{drinkId:id,qty:ui.barmanQty[id]}}).filter(function(s){return s.qty>0});
+  var selections=Object.keys(ui.barmanQty).map(function(id){var it=o.items.find(function(i){return i.drinkId===id});
+    var saldo=it?it.qty-(it.redeemed||0):0;return{drinkId:id,qty:Math.min(ui.barmanQty[id]||0,Math.max(0,saldo))}}).filter(function(s){return s.qty>0});
   if(!selections.length)return toast("Toque em + na bebida que o cliente vai retirar.","err");
   ui.busy=true;var key=uid("resgate_");
   redeemOrder(o,selections,key).then(function(r){

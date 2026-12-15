@@ -1,4 +1,4 @@
-# VIP Fichas 1.5
+# VIP Fichas 1.6
 
 Sistema de venda de fichas virtuais de cerveja e outras bebidas para bar
 com bastante movimento. O cliente entra no catálogo, coloca as fichas no
@@ -13,7 +13,7 @@ baixar o saldo (retirada parcial permitida).
 | `index.html` | Sistema completo (Painel, Catálogo, Caixa, Barman, Bebidas, Categorias, Estoque, Clientes, Pedidos/Carteiras, Resgates, Relatórios, Usuários, Configurações). Pronto para GitHub Pages. |
 | `catalogo.html` | Catálogo público do cliente (mesma base, modo cliente: sem Admin/Barman). Publicado em https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html (sistema em https://bilheteriavipingressos-create.github.io/vip-fichas/) |
 | `firestore.rules` | Regras de segurança do Firestore (também copiáveis em Configurações → Banco de dados Firestore). |
-| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.5 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
+| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.6 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
 
 ## Como funciona
 
@@ -74,6 +74,12 @@ baixar o saldo (retirada parcial permitida).
   no celular, gaveta que fecha ao tocar no botão de novo, fora, num item
   ou Escape; em tela larga, recolhe para faixa só de ícones SVG (com
   título ao passar o mouse) lembrando a preferência.
+- **Carteira arrumada (1.6):** na tela do Barman (e na carteira do
+  cliente), item com saldo zero perde os botões de quantidade, ganha o
+  selo **Retirado**, fica esmaecido e desce para o fim da lista —
+  primeiro os itens com saldo (prontos antes de preparo). Vale logo
+  após a liberação que zera o item, e a quantidade selecionada dele é
+  limpa para não liberar fantasma.
 - **Caixa:** venda presencial (Pix com QR na tela, dinheiro com troco,
   cartão), gera a carteira/QR e imprime cupom 80mm/58mm (com reimpressão
   em Pedidos).
@@ -142,9 +148,10 @@ repositório, em arquivo local protegido).
 - Publicado no GitHub na conta **bilheteriavipingressos-create**
   (repositório `vip-fichas`); a versão 1.3 (login limpo) foi publicada e
   verificada no ar em 2026-12-15, assim como a 1.4 (ícones SVG e
-  simplificação). A versão 1.5 (Balcão Rápido, fila de preparo, carteira
-  em tela cheia e menu recolhível) está pronta localmente (sistema,
-  catálogo e APK) aguardando republicação pelo agente principal.
+  simplificação) e a 1.5 (Balcão Rápido, fila de preparo, carteira em
+  tela cheia e menu recolhível). A versão 1.6 (item zerado sem botões e
+  no fim da carteira) está pronta localmente (sistema, catálogo e APK)
+  aguardando republicação pelo agente principal.
 - Em produção desde 2026-12-15: Firestore `vipfichas-990f4` criado,
   Authentication e-mail/senha ativo, domínio autorizado, regras
   publicadas, administrador criado e dados migrados (catálogo público
