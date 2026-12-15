@@ -111,7 +111,7 @@ pre.rules{white-space:pre-wrap;word-break:break-word;background:var(--card2);bor
    abrem ligados a ele. Se banco/Auth/regras ainda não estiverem
    prontos no console, o sistema orienta os passos e mantém o modo
    local de teste acessível, sem prender o operador fora. */
-var VIP_VERSION="1.2";
+var VIP_VERSION="1.3";
 var DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyByYvO4Zuao_GTEPoAWpWZE83Ji1FQPDEA",authDomain:"vipfichas-990f4.firebaseapp.com",projectId:"vipfichas-990f4",storageBucket:"vipfichas-990f4.firebasestorage.app",messagingSenderId:"551415446693",appId:"1:551415446693:web:5a001557b6a9426122a14c"};
 var DEFAULT_FIREBASE_CONFIG_TEXT=JSON.stringify(DEFAULT_FIREBASE_CONFIG,null,2);
 var DEFAULT_CATALOG_URL="https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html";
@@ -611,25 +611,12 @@ function viewCurrent(){
 }
 /* ---------- login / primeiro acesso ---------- */
 function viewLogin(){
-  var first=!state.users.length&&!fsMode();
-  var conn=connState();
   return '<div class="login-wrap"><div class="login-card card">'
-    +'<div class="brand" style="justify-content:center"><div class="logo">'+(state.config.logo?'<img src="'+state.config.logo+'" alt="">':"🍺")+'</div><div><b><span>VIP</span> Fichas</b><div class="sub">'+esc(state.config.barName)+' · backend do sistema</div></div></div>'
-    +'<p class="center"><span class="led '+conn.key+'"><span class="dot"></span>'+esc(conn.label)+'</span></p>'
-    +(fs.error?'<p class="small center" style="color:var(--warn,#f5a623)">⚠️ Ainda falta: '+esc(fs.error)+'</p>':"")
-    +(first?'<h3 class="center">Primeiro acesso</h3><p class="small muted center">O projeto Firebase <b>vipfichas-990f4</b> já vem embutido. Se o banco/Auth/regras ainda não estiverem prontos, siga o guia abaixo — ou crie o administrador local só para testar neste aparelho.</p>'
-      +'<div class="field"><label>Seu nome</label><input id="login-name" autocomplete="name"></div>'
-      +'<div class="field"><label>E-mail</label><input id="login-email" type="email" autocomplete="email"></div>'
-      +'<div class="field"><label>WhatsApp (opcional)</label><input id="login-wa" inputmode="tel"></div>'
-      +'<div class="field"><label>Senha (mínimo 6)</label><input id="login-pass" type="password" autocomplete="new-password"></div>'
-      +'<button class="btn primary big" onclick="createFirstAdmin()">Criar administrador local e entrar (teste)</button>'
-      +(fsConfigured()&&state.config.firebaseAtivo?firestoreGuideHtml()+'<button class="btn ghost" style="width:100%" onclick="activateFirestore()">Criar administrador no Firestore e migrar dados</button>':"")
-    :'<h3 class="center">Entrar</h3>'
-      +'<div class="field"><label>E-mail</label><input id="login-email" type="email" autocomplete="email"></div>'
-      +'<div class="field"><label>Senha</label><input id="login-pass" type="password" autocomplete="current-password"></div>'
-      +'<button class="btn primary big" onclick="doLogin()">Entrar</button>'
-      +(fsConfigured()&&state.config.firebaseAtivo?'<p class="small muted center" style="margin-top:10px">Firestore ligado: o login é pelo Firebase Authentication. Primeiro acesso no banco? Use o botão abaixo.</p><button class="btn ghost" style="width:100%" onclick="activateFirestore()">Criar administrador no Firestore e migrar dados</button>'+firestoreGuideHtml():""))
-    +'<p class="small muted center" style="margin-top:14px">Cliente não precisa de login: ele usa o <b>catálogo público</b> (catalogo.html).</p>'
+    +'<div class="brand" style="justify-content:center"><div class="logo">'+(state.config.logo?'<img src="'+state.config.logo+'" alt="">':"🍺")+'</div><div><b><span>VIP</span> Fichas</b><div class="sub">'+esc(state.config.barName)+'</div></div></div>'
+    +'<div class="field"><label>Usuário</label><input id="login-email" type="email" autocomplete="email" placeholder="Usuário (e-mail)" onkeydown="if(event.key===\'Enter\')doLogin()"></div>'
+    +'<div class="field"><label>Senha</label><input id="login-pass" type="password" autocomplete="current-password" placeholder="Senha" onkeydown="if(event.key===\'Enter\')doLogin()"></div>'
+    +'<button class="btn primary big" onclick="doLogin()">Entrar</button>'
+    +'<p class="center" style="margin-top:14px"><button type="button" onclick="recoverPassword()" style="background:none;border:0;color:var(--orange);font-weight:700;font-size:15px;cursor:pointer;padding:6px">Recuperar senha</button></p>'
     +'</div></div>';
 }
 async function createFirstAdmin(){
@@ -641,9 +628,10 @@ async function createFirstAdmin(){
 }
 async function doLogin(){
   var email=$("login-email").value.trim().toLowerCase(),pass=$("login-pass").value;
+  if(!email||!pass)return toast("Digite usuário e senha.","err");
   if(fsConfigured()&&state.config.firebaseAtivo&&initFirebase()){
     try{await fs.auth.signInWithEmailAndPassword(email,pass);toast("Entrando…");return}
-    catch(e){if(state.users.length===0){fs.error=fsErr(e);render();return toast("Login recusado: "+fs.error,"err")}
+    catch(e){if(state.users.length===0){return toast("Login recusado: "+fsErr(e),"err")}
       /* cai para login local se houver usuário local */ }
   }
   var u=state.users.find(function(x){return x.email===email&&x.active!==false});
@@ -651,6 +639,20 @@ async function doLogin(){
   var hash=await sha256((u.salt||"")+pass);
   if(hash!==u.passHash)return toast("Senha incorreta.","err");
   localStorage.setItem(LS_SESSION,u.id);ui.view=can("painel")?"painel":(MODULES.find(function(m){return can(m[0])})||["cliente"])[0];render();
+}
+async function recoverPassword(){
+  var email=($("login-email")||{}).value?$("login-email").value.trim().toLowerCase():"";
+  if(!email||email.indexOf("@")<1||email.indexOf(".")<0)return toast("Digite seu e-mail no campo Usuário para recuperar a senha.","err");
+  if(!initFirebase())return toast("Sem conexão para recuperar a senha — confira a internet e tente de novo.","err");
+  try{await fs.auth.sendPasswordResetEmail(email);toast("Enviamos um link de recuperação para seu e-mail.","ok")}
+  catch(e){
+    var code=String(e&&e.code||"");
+    if(/user-not-found/i.test(code))return toast("Enviamos um link de recuperação para seu e-mail.","ok");
+    if(/invalid-email/i.test(code))return toast("E-mail inválido — confira o campo Usuário.","err");
+    if(/network|unavailable|offline/i.test(code))return toast("Sem conexão — confira a internet e tente de novo.","err");
+    if(/too-many-requests/i.test(code))return toast("Muitas tentativas — aguarde um pouco e tente de novo.","err");
+    toast("Não foi possível enviar agora — tente de novo em instantes.","err");
+  }
 }
 function logout(){stopScanner();localStorage.removeItem(LS_SESSION);if(fs.auth)fs.auth.signOut().catch(function(){});fs.profile=null;render()}
 async function activateFirestore(){
