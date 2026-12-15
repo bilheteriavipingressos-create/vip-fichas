@@ -1,4 +1,4 @@
-# VIP Fichas 1.1
+# VIP Fichas 1.2
 
 Sistema de venda de fichas virtuais de cerveja e outras bebidas para bar
 com bastante movimento. O cliente entra no catálogo, coloca as fichas no
@@ -13,7 +13,7 @@ baixar o saldo (retirada parcial permitida).
 | `index.html` | Sistema completo (Painel, Catálogo, Caixa, Barman, Bebidas, Categorias, Estoque, Clientes, Pedidos/Carteiras, Resgates, Relatórios, Usuários, Configurações). Pronto para GitHub Pages. |
 | `catalogo.html` | Catálogo público do cliente (mesma base, modo cliente: sem Admin/Barman). Publicado em https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html (sistema em https://bilheteriavipingressos-create.github.io/vip-fichas/) |
 | `firestore.rules` | Regras de segurança do Firestore (também copiáveis em Configurações → Banco de dados Firestore). |
-| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.1 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
+| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.2 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
 
 ## Como funciona
 
@@ -99,8 +99,9 @@ repositório, em arquivo local protegido).
   Admin); falta Jackson mandar o cardápio/preços reais e o nome do bar
   (hoje "Meu Bar", Pix padrão `protech.eletricabv@gmail.com`).
 - Publicado no GitHub na conta **bilheteriavipingressos-create**
-  (repositório `vip-fichas`); a versão 1.1 local, com o firebaseConfig
-  embutido, ainda precisa ser republicada pelo agente principal.
+  (repositório `vip-fichas`); a versão 1.2 local (menu com fonte maior e ícones SVG),
+  com o firebaseConfig embutido, ainda precisa ser republicada pelo
+  agente principal.
 - Verificação em 2026-12-15: o projeto/app Web `vipfichas-990f4`
   existem, mas o Firestore Database ainda não foi criado e o
   Authentication ainda não foi ativado — faltam os passos acima, além

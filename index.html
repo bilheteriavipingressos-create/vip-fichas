@@ -44,13 +44,17 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:9px 8px;b
 .brand .logo img{width:100%;height:100%;object-fit:cover}
 .brand b{font-size:21px;letter-spacing:.02em}.brand b span{color:var(--orange)}
 .brand .sub{font-size:12px;color:var(--muted)}
-.navitem{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;color:var(--text);padding:11px 12px;border-radius:10px;font-size:15px;font-weight:600;margin-bottom:2px}
+.navitem{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;color:var(--text);padding:12px;border-radius:10px;font-size:17px;font-weight:600;line-height:1.25;margin-bottom:2px}
 .navitem:hover{background:var(--card2)}.navitem.active{background:linear-gradient(135deg,var(--orange),var(--orange2));color:#fff}
-.navitem .ico{width:22px;text-align:center}
+.navitem .ico{width:24px;flex:0 0 24px;display:flex;align-items:center;justify-content:center}
+.navitem .ico svg{width:21px;height:21px;display:block}
+.perm-label{display:inline-flex;align-items:center;gap:8px}
+.perm-label svg{width:17px;height:17px;flex:0 0 17px;display:block}
 #main{flex:1;min-width:0;display:flex;flex-direction:column}
 #topbar{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--bg2);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30}
 #topbar .title{font-weight:800;font-size:18px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.iconbtn{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:10px;width:42px;height:42px;font-size:18px;flex:0 0 42px}
+.iconbtn{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:10px;width:42px;height:42px;font-size:18px;flex:0 0 42px;display:inline-flex;align-items:center;justify-content:center}
+.iconbtn svg{width:22px;height:22px;display:block}
 .led{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;padding:7px 11px;border-radius:999px;background:var(--card2);border:1px solid var(--line);white-space:nowrap}
 .led .dot{width:10px;height:10px;border-radius:50%;background:var(--warn)}
 .led.on .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)}.led.off .dot{background:var(--err)}
@@ -107,7 +111,7 @@ pre.rules{white-space:pre-wrap;word-break:break-word;background:var(--card2);bor
    abrem ligados a ele. Se banco/Auth/regras ainda não estiverem
    prontos no console, o sistema orienta os passos e mantém o modo
    local de teste acessível, sem prender o operador fora. */
-var VIP_VERSION="1.1";
+var VIP_VERSION="1.2";
 var DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyByYvO4Zuao_GTEPoAWpWZE83Ji1FQPDEA",authDomain:"vipfichas-990f4.firebaseapp.com",projectId:"vipfichas-990f4",storageBucket:"vipfichas-990f4.firebasestorage.app",messagingSenderId:"551415446693",appId:"1:551415446693:web:5a001557b6a9426122a14c"};
 var DEFAULT_FIREBASE_CONFIG_TEXT=JSON.stringify(DEFAULT_FIREBASE_CONFIG,null,2);
 var DEFAULT_CATALOG_URL="https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html";
@@ -115,7 +119,9 @@ var LS_KEY="vipfichas_v1",LS_SESSION="vipfichas_session",LS_CART="vipfichas_cart
 var IS_CATALOG=!!(typeof window!=="undefined"&&window.VIP_CATALOGO);
 var MODULES=[["painel","Painel"],["cliente","Catálogo do cliente"],["caixa","Caixa"],["barman","Barman"],["bebidas","Bebidas"],["categorias","Categorias"],["estoque","Estoque"],["clientes","Clientes"],["pedidos","Pedidos / Carteiras"],["resgates","Resgates"],["relatorios","Relatórios"],["usuarios","Usuários"],["configuracoes","Configurações"]];
 var ROLE_PERMS={"Administrador":MODULES.map(function(m){return m[0]}),"Caixa":["painel","cliente","caixa","bebidas","estoque","clientes","pedidos","resgates","relatorios"],"Barman":["barman","pedidos","resgates"]};
-var NAV_ICONS={painel:"📊",cliente:"🍺",caixa:"🧾",barman:"🍹",bebidas:"🥤",categorias:"🏷️",estoque:"📦",clientes:"👥",pedidos:"🎟️",resgates:"✅",relatorios:"📈",usuarios:"🔐",configuracoes:"⚙️"};
+function svgIcon(p){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+p+'</svg>'}
+var NAV_ICONS={painel:svgIcon('<path d="M5 20v-6"/><path d="M12 20V5"/><path d="M19 20v-9"/><path d="M3 20h18"/>'),cliente:svgIcon('<path d="M5 5h11v15H5z"/><path d="M16 9h2a3 3 0 0 1 0 6h-2"/><path d="M8.5 9v7"/><path d="M12.5 9v7"/>'),caixa:svgIcon('<path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6"/><path d="M9 12h6"/>'),barman:svgIcon('<path d="M4 5h16l-8 8z"/><path d="M12 13v7"/><path d="M8 20h8"/><path d="M15.5 5L18 2.5"/>'),bebidas:svgIcon('<path d="M6 3h12l-1.5 18h-9z"/><path d="M6.7 9h10.6"/>'),categorias:svgIcon('<path d="M12.6 2.6L21.4 11.4a2 2 0 0 1 0 2.8l-7.2 7.2a2 2 0 0 1-2.8 0L2.6 12.6A2 2 0 0 1 2 11.2V4a2 2 0 0 1 2-2h7.2a2 2 0 0 1 1.4.6z"/><circle cx="7" cy="7" r="1.4"/>'),estoque:svgIcon('<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/>'),clientes:svgIcon('<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6"/><path d="M18.4 15.3c1.7.7 2.6 2.2 2.6 4.7"/>'),pedidos:svgIcon('<path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 0 5v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2.5 2.5 0 0 0 0-5z"/><path d="M13 5v2"/><path d="M13 11v2"/><path d="M13 17v2"/>'),resgates:svgIcon('<circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>'),relatorios:svgIcon('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'),usuarios:svgIcon('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3"/>'),configuracoes:svgIcon('<path d="M4 7h9"/><path d="M19 7h1"/><circle cx="16" cy="7" r="2"/><path d="M4 17h3"/><path d="M13 17h7"/><circle cx="10" cy="17" r="2"/>')};
+var UI_ICONS={sol:svgIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),lua:svgIcon('<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>'),sair:svgIcon('<path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>'),menu:svgIcon('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>')};
 
 /* ---------- utilidades ---------- */
 function $(id){return typeof document!=="undefined"?document.getElementById(id):null}
@@ -568,10 +574,10 @@ function render(){
     +'<div class="brand"><div class="logo">'+(state.config.logo?'<img src="'+state.config.logo+'" alt="">':"🍺")+'</div><div><b><span>VIP</span> Fichas</b><div class="sub">'+esc(state.config.barName)+'</div></div></div>'
     +nav
     +'<div style="margin-top:16px;padding:10px" class="small muted">Operador<br><b style="color:var(--text)">'+esc(user.name)+'</b><br>'+esc(user.role)+'</div>'
-    +'<button class="navitem" onclick="toggleTheme()"><span class="ico">'+(state.config.theme==="light"?"🌙":"☀️")+'</span>Tema '+(state.config.theme==="light"?"escuro":"claro")+'</button>'
-    +'<button class="navitem" onclick="logout()"><span class="ico">🚪</span>Sair</button>'
+    +'<button class="navitem" onclick="toggleTheme()"><span class="ico">'+(state.config.theme==="light"?UI_ICONS.lua:UI_ICONS.sol)+'</span>Tema '+(state.config.theme==="light"?"escuro":"claro")+'</button>'
+    +'<button class="navitem" onclick="logout()"><span class="ico">'+UI_ICONS.sair+'</span>Sair</button>'
     +'<div class="small muted" style="padding:10px">VIP Fichas v'+VIP_VERSION+'</div></aside>'
-    +'<div id="main"><header id="topbar"><button class="iconbtn" onclick="toggleSidebar()" aria-label="Menu">☰</button>'
+    +'<div id="main"><header id="topbar"><button class="iconbtn" onclick="toggleSidebar()" aria-label="Menu">'+UI_ICONS.menu+'</button>'
     +'<div class="title">'+esc((MODULES.find(function(m){return m[0]===ui.view})||[])[1]||"VIP Fichas")+'</div>'
     +'<span class="led '+conn.key+'" title="'+esc(conn.reason)+'"><span class="dot"></span><span class="lbl">'+esc(conn.label)+'</span></span></header>'
     +'<main id="content">'+viewCurrent()+'</main></div></div>'
@@ -1301,7 +1307,7 @@ function editUser(id){
     +Object.keys(ROLE_PERMS).map(function(r){return '<option '+(r===u.role?"selected":"")+">"+r+"</option>"}).join("")+'</select></div>'
     +'<div class="field"><label>'+(id?"Nova senha (vazio = manter)":"Senha * (mínimo 6)")+'</label><input id="us-pass" type="password"></div></div>'
     +'<label>Permissões por módulo</label><div class="grid2">'
-    +MODULES.map(function(m){return '<label class="switch-row" style="border:0;padding:5px 0"><input type="checkbox" class="us-perm" value="'+m[0]+'" '+(ui._userPerms.indexOf(m[0])>=0?"checked":"")+'><span>'+NAV_ICONS[m[0]]+" "+m[1]+"</span></label>"}).join("")+'</div>'
+    +MODULES.map(function(m){return '<label class="switch-row" style="border:0;padding:5px 0"><input type="checkbox" class="us-perm" value="'+m[0]+'" '+(ui._userPerms.indexOf(m[0])>=0?"checked":"")+'><span class="perm-label">'+NAV_ICONS[m[0]]+m[1]+"</span></label>"}).join("")+'</div>'
     +'<label class="switch-row"><input type="checkbox" id="us-active" '+(u.active!==false?"checked":"")+'><span><b>Usuário ativo</b></span></label>'
     +'<div style="height:12px"></div><button class="btn primary big" onclick="saveUser()">Salvar usuário</button>');
 }
