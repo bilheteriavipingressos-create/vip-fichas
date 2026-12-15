@@ -101,11 +101,17 @@ pre.rules{white-space:pre-wrap;word-break:break-word;background:var(--card2);bor
 <div id="toast" role="status"></div>
 <script>
 "use strict";
-/* VIP Fichas 1.0 — fichas virtuais de bebidas: catálogo do cliente,
+/* VIP Fichas 1.1 — fichas virtuais de bebidas: catálogo do cliente,
    Pix por QR Code na tela, QR carteira com saldo, barman, caixa e
-   backend completo. Firestore opcional: sem firebaseConfig roda 100%
-   local neste aparelho/navegador (modo demonstração/teste). */
-var VIP_VERSION="1.0";
+   backend completo. Firebase do projeto vipfichas-990f4 já embutido
+   como padrão (configuração pública, não é senha): sistema e catálogo
+   abrem ligados a ele. Se banco/Auth/regras ainda não estiverem
+   prontos no console, o sistema orienta os passos e mantém o modo
+   local de teste acessível, sem prender o operador fora. */
+var VIP_VERSION="1.1";
+var DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyByYvO4Zuao_GTEPoAWpWZE83Ji1FQPDEA",authDomain:"vipfichas-990f4.firebaseapp.com",projectId:"vipfichas-990f4",storageBucket:"vipfichas-990f4.firebasestorage.app",messagingSenderId:"551415446693",appId:"1:551415446693:web:5a001557b6a9426122a14c"};
+var DEFAULT_FIREBASE_CONFIG_TEXT=JSON.stringify(DEFAULT_FIREBASE_CONFIG,null,2);
+var DEFAULT_CATALOG_URL="https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html";
 var LS_KEY="vipfichas_v1",LS_SESSION="vipfichas_session",LS_CART="vipfichas_cart",LS_WALLET="vipfichas_wallet";
 var IS_CATALOG=!!(typeof window!=="undefined"&&window.VIP_CATALOGO);
 var MODULES=[["painel","Painel"],["cliente","Catálogo do cliente"],["caixa","Caixa"],["barman","Barman"],["bebidas","Bebidas"],["categorias","Categorias"],["estoque","Estoque"],["clientes","Clientes"],["pedidos","Pedidos / Carteiras"],["resgates","Resgates"],["relatorios","Relatórios"],["usuarios","Usuários"],["configuracoes","Configurações"]];
@@ -156,12 +162,21 @@ function seedState(){
     ["Balde com 5 Cervejas","cat5","5 long necks no balde com gelo",45,0,30,6,"🧊"]
   ].map(function(d,i){return{id:"beb"+(i+1),name:d[0],categoryId:d[1],description:d[2],price:d[3],cost:d[4],stock:d[5],minStock:d[6],icon:d[7],photo:"",active:true,sort:i}});
   return{
-    config:{barName:"Meu Bar",logo:"",whatsapp:"",address:"",pixKey:"protech.eletricabv@gmail.com",pixReceiver:"MEU BAR",pixCity:"BRASIL",validityHours:24,printWidth:"80",autoPrint:false,theme:"dark",firebaseConfig:"",firebaseAtivo:false,catalogUrl:"https://protecheletricabv.github.io/vip-fichas/catalogo.html"},
+    config:{barName:"Meu Bar",logo:"",whatsapp:"",address:"",pixKey:"protech.eletricabv@gmail.com",pixReceiver:"MEU BAR",pixCity:"BRASIL",validityHours:24,printWidth:"80",autoPrint:false,theme:"dark",firebaseConfig:DEFAULT_FIREBASE_CONFIG_TEXT,firebaseAtivo:true,catalogUrl:DEFAULT_CATALOG_URL},
     categories:cats,drinks:drinks,clients:[],orders:[],redemptions:[],movements:[],users:[]
   };
 }
 var state=seedState();
-function loadState(){try{var raw=localStorage.getItem(LS_KEY);if(raw){var s=JSON.parse(raw);if(s&&s.config){state=Object.assign(seedState(),s);state.config=Object.assign(seedState().config,s.config)}}}catch(e){}}
+function migrateConfig(cfg){
+  cfg=cfg||{};
+  // 1.0 salvava firebaseConfig vazio e Firestore desligado: migra para o
+  // projeto padrão já embutido. Quem desligar a chave depois continua
+  // desligado (a configuração preenchida é mantida).
+  if(!String(cfg.firebaseConfig||"").trim()){cfg.firebaseConfig=DEFAULT_FIREBASE_CONFIG_TEXT;cfg.firebaseAtivo=true}
+  if(!cfg.catalogUrl||cfg.catalogUrl.indexOf("protecheletricabv.github.io/vip-fichas")>=0)cfg.catalogUrl=DEFAULT_CATALOG_URL;
+  return cfg;
+}
+function loadState(){try{var raw=localStorage.getItem(LS_KEY);if(raw){var s=JSON.parse(raw);if(s&&s.config){state=Object.assign(seedState(),s);state.config=migrateConfig(Object.assign(seedState().config,s.config))}}}catch(e){}}
 function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){toast("Armazenamento cheio: foto muito grande?","err")} scheduleFsPush()}
 function drinkById(id){return state.drinks.find(function(d){return d.id===id})}
 function catById(id){return state.categories.find(function(c){return c.id===id})}
@@ -280,6 +295,7 @@ function fsConfigured(){return !!parseFirebaseConfig(state.config.firebaseConfig
 function fsMode(){return !!(fs.db&&fs.user&&fs.profile)}
 function fsPublicMode(){return !!(fs.db&&state.config.firebaseAtivo)}
 function initFirebase(){
+  if(fs.db&&fs.auth)return true;
   var cfg=parseFirebaseConfig(state.config.firebaseConfig);
   if(!cfg||typeof firebase==="undefined")return false;
   try{
@@ -297,7 +313,40 @@ function loadFsProfile(){
     render();
   }).catch(function(e){fs.error=fsErr(e);render()});
 }
-function fsErr(e){var m=String(e&&e.message||e||"");if(/permission|insufficient/i.test(m))return "permissão negada — confira se as regras foram publicadas";return m}
+function fsErr(e){
+  var code=String(e&&e.code||""),m=String(e&&e.message||e||""),all=(code+" "+m);
+  if(/CONFIGURATION_NOT_FOUND|configuration-not-found/i.test(all))return "o Authentication ainda não foi ativado no Firebase (Criação → Authentication → Começar → E-mail/senha)";
+  if(/operation-not-allowed/i.test(all))return "o login por e-mail/senha ainda não está ativado no Firebase (Authentication → Método de login → E-mail/senha)";
+  if(/unauthorized-domain/i.test(all))return "domínio não autorizado no Firebase: adicione bilheteriavipingressos-create.github.io em Authentication → Configurações → Domínios autorizados";
+  if(/database \(default\) does not exist|does not exist|NOT_FOUND|not-found/i.test(all))return "o banco Firestore ainda não foi criado no Firebase (Criação → Firestore Database → Criar banco de dados, modo de produção, southamerica-east1)";
+  if(/permission|insufficient/i.test(all))return "permissão negada — confira se as regras de segurança foram publicadas no Firestore (Firestore Database → Regras → Publicar)";
+  if(/network|unavailable|offline/i.test(all))return "sem conexão com o Firebase — confira a internet e tente de novo";
+  if(/email-already-in-use/i.test(all))return "este e-mail já tem conta no Firebase; confira a senha e entre";
+  if(/wrong-password|invalid-credential|user-not-found/i.test(all))return "e-mail ou senha não conferem no Firebase";
+  return m||code||"erro desconhecido";
+}
+function firestoreGuideHtml(){
+  return '<div class="card" style="text-align:left;margin:14px 0"><b>☁️ Para ligar a sincronização (projeto vipfichas-990f4):</b>'
+    +'<ol class="small" style="line-height:1.7;padding-left:20px;margin:8px 0">'
+    +'<li>No <b>console.firebase.google.com</b>, abra o projeto <b>vipfichas-990f4</b>.</li>'
+    +'<li><b>Criação → Firestore Database → Criar banco de dados</b>: modo de <b>produção</b>, região <b>southamerica-east1 (São Paulo)</b>.</li>'
+    +'<li><b>Criação → Authentication → Começar</b>: ative <b>E-mail/senha</b> e, em <b>Configurações → Domínios autorizados</b>, adicione <b>bilheteriavipingressos-create.github.io</b>.</li>'
+    +'<li>Toque em <b>Copiar regras de segurança</b> abaixo, abra <b>Firestore Database → Regras</b>, apague tudo, cole e toque em <b>Publicar</b>.</li>'
+    +'<li>Volte aqui, preencha e-mail e senha e toque em <b>Criar administrador no Firestore e migrar dados</b>.</li></ol>'
+    +'<div class="row"><button class="btn" onclick="copyText(FIRESTORE_RULES)">📋 Copiar regras de segurança</button>'
+    +'<button class="btn" onclick="checkFirestoreSetup(true)">🔄 Verificar de novo</button></div></div>';
+}
+function checkFirestoreSetup(notify){
+  if(!state.config.firebaseAtivo||!fsConfigured()){if(notify)toast("Firestore desligado nas Configurações.","err");return Promise.resolve(false)}
+  if(!initFirebase()){fs.error="biblioteca do Firebase não carregou (internet?)";if(notify){toast(fs.error,"err");render()}return Promise.resolve(false)}
+  return fs.db.collection("catalogoPublico").limit(1).get().then(function(){
+    fs.error="";if(notify)toast("Firestore respondeu! Se ainda não criou o administrador, use o botão de criar administrador.","ok");
+    render();return true;
+  }).catch(function(e){
+    fs.error=fsErr(e);if(notify)toast("Ainda falta: "+fs.error,"err");
+    render();return false;
+  });
+}
 function stopFsListeners(){fs.listeners.forEach(function(u){try{u()}catch(e){}});fs.listeners=[]}
 var FS_COLS={categories:"categorias",drinks:"bebidas",clients:"clientes",orders:"pedidos",redemptions:"resgates",movements:"movimentacoes",users:"usuarios"};
 function fsDocId(col,item){return col==="orders"?(item.token||item.id):String(item.id)}
@@ -368,7 +417,8 @@ function fsDelete(col,id){if(fsMode())fs.db.collection(FS_COLS[col]).doc(String(
 function connState(){
   if(!state.config.firebaseAtivo||!fsConfigured())return{key:"off",label:"Modo local",reason:"Sem Firestore ligado: os dados ficam neste aparelho/navegador. Ligue em Configurações → Banco de dados Firestore."};
   if(fsMode())return{key:"on",label:"Conectado",reason:"Conectado ao Firestore ("+parseFirebaseConfig(state.config.firebaseConfig).projectId+"), sincronizando entre os aparelhos."};
-  if(fsPublicMode())return{key:"wait",label:"Firestore",reason:"Firestore configurado; faça login de operador para sincronizar o backend."};
+  if(fs.error)return{key:"wait",label:"Firestore pendente",reason:"Projeto "+parseFirebaseConfig(state.config.firebaseConfig).projectId+" configurado, mas ainda falta: "+fs.error+". Enquanto isso o modo local de teste continua acessível."};
+  if(fsPublicMode())return{key:"wait",label:"Firestore",reason:"Firestore configurado ("+parseFirebaseConfig(state.config.firebaseConfig).projectId+"); faça login de operador para sincronizar o backend."};
   return{key:"off",label:"Sem conexão",reason:"Confira internet, firebaseConfig e regras publicadas."+(fs.error?" Detalhe: "+fs.error:"")};
 }
 
@@ -561,17 +611,19 @@ function viewLogin(){
   return '<div class="login-wrap"><div class="login-card card">'
     +'<div class="brand" style="justify-content:center"><div class="logo">'+(state.config.logo?'<img src="'+state.config.logo+'" alt="">':"🍺")+'</div><div><b><span>VIP</span> Fichas</b><div class="sub">'+esc(state.config.barName)+' · backend do sistema</div></div></div>'
     +'<p class="center"><span class="led '+conn.key+'"><span class="dot"></span>'+esc(conn.label)+'</span></p>'
-    +(first?'<h3 class="center">Primeiro acesso</h3><p class="small muted center">Crie o administrador do sistema neste aparelho. Depois você liga o Firestore em Configurações.</p>'
+    +(fs.error?'<p class="small center" style="color:var(--warn,#f5a623)">⚠️ Ainda falta: '+esc(fs.error)+'</p>':"")
+    +(first?'<h3 class="center">Primeiro acesso</h3><p class="small muted center">O projeto Firebase <b>vipfichas-990f4</b> já vem embutido. Se o banco/Auth/regras ainda não estiverem prontos, siga o guia abaixo — ou crie o administrador local só para testar neste aparelho.</p>'
       +'<div class="field"><label>Seu nome</label><input id="login-name" autocomplete="name"></div>'
       +'<div class="field"><label>E-mail</label><input id="login-email" type="email" autocomplete="email"></div>'
       +'<div class="field"><label>WhatsApp (opcional)</label><input id="login-wa" inputmode="tel"></div>'
       +'<div class="field"><label>Senha (mínimo 6)</label><input id="login-pass" type="password" autocomplete="new-password"></div>'
-      +'<button class="btn primary big" onclick="createFirstAdmin()">Criar administrador e entrar</button>'
+      +'<button class="btn primary big" onclick="createFirstAdmin()">Criar administrador local e entrar (teste)</button>'
+      +(fsConfigured()&&state.config.firebaseAtivo?firestoreGuideHtml()+'<button class="btn ghost" style="width:100%" onclick="activateFirestore()">Criar administrador no Firestore e migrar dados</button>':"")
     :'<h3 class="center">Entrar</h3>'
       +'<div class="field"><label>E-mail</label><input id="login-email" type="email" autocomplete="email"></div>'
       +'<div class="field"><label>Senha</label><input id="login-pass" type="password" autocomplete="current-password"></div>'
       +'<button class="btn primary big" onclick="doLogin()">Entrar</button>'
-      +(fsConfigured()&&state.config.firebaseAtivo?'<p class="small muted center" style="margin-top:10px">Firestore ligado: o login é pelo Firebase Authentication. Primeiro acesso no banco? Use o botão abaixo.</p><button class="btn ghost" style="width:100%" onclick="activateFirestore()">Criar administrador no Firestore e migrar dados</button>':""))
+      +(fsConfigured()&&state.config.firebaseAtivo?'<p class="small muted center" style="margin-top:10px">Firestore ligado: o login é pelo Firebase Authentication. Primeiro acesso no banco? Use o botão abaixo.</p><button class="btn ghost" style="width:100%" onclick="activateFirestore()">Criar administrador no Firestore e migrar dados</button>'+firestoreGuideHtml():""))
     +'<p class="small muted center" style="margin-top:14px">Cliente não precisa de login: ele usa o <b>catálogo público</b> (catalogo.html).</p>'
     +'</div></div>';
 }
@@ -586,7 +638,7 @@ async function doLogin(){
   var email=$("login-email").value.trim().toLowerCase(),pass=$("login-pass").value;
   if(fsConfigured()&&state.config.firebaseAtivo&&initFirebase()){
     try{await fs.auth.signInWithEmailAndPassword(email,pass);toast("Entrando…");return}
-    catch(e){if(state.users.length===0)return toast("Login recusado no Firebase. Se é o primeiro acesso, toque em criar administrador no Firestore.","err");
+    catch(e){if(state.users.length===0){fs.error=fsErr(e);render();return toast("Login recusado: "+fs.error,"err")}
       /* cai para login local se houver usuário local */ }
   }
   var u=state.users.find(function(x){return x.email===email&&x.active!==false});
@@ -600,7 +652,7 @@ async function activateFirestore(){
   var email=($("login-email")||{}).value?$("login-email").value.trim().toLowerCase():"";
   var pass=($("login-pass")||{}).value||"";
   if(!email||pass.length<6)return toast("Preencha e-mail e senha (6+) para criar/entrar no Firestore.","err");
-  if(!initFirebase())return toast("Cole o firebaseConfig em Configurações primeiro (ou confira a internet).","err");
+  if(!initFirebase())return toast("Firebase não carregou (internet?). A configuração do projeto vipfichas-990f4 já vem embutida.","err");
   try{
     var cred;
     try{cred=await fs.auth.createUserWithEmailAndPassword(email,pass)}
@@ -618,13 +670,14 @@ async function activateFirestore(){
     fs.profile=fsDeserialize("users",fs.user.uid,fs.profile);
     startFsListeners();await pushAllFs();save();ui.view="painel";render();
     toast("Firestore ligado e dados migrados!","ok");
-  }catch(e){toast("Firestore: "+fsErr(e),"err")}
+  }catch(e){fs.error=fsErr(e);render();toast("Ainda falta: "+fs.error,"err")}
 }
 
 /* ---------- cliente / catálogo público ---------- */
 function viewCatalogShell(){
   return '<div id="main"><header id="topbar"><div class="brand" style="padding:0"><div class="logo">'+(state.config.logo?'<img src="'+state.config.logo+'" alt="">':"🍺")+'</div><div><b><span>VIP</span> Fichas</b><div class="sub">'+esc(state.config.barName)+'</div></div></div>'
     +'<div class="grow"></div><button class="btn small" onclick="openWalletLookup()">🎟️ Minhas fichas</button></header>'
+    +(fs.error?'<div class="card" style="margin:12px"><b>⚠️ Catálogo em modo de teste:</b> <span class="small">a sincronização ainda não ligou porque '+esc(fs.error)+'. As bebidas abaixo são as de exemplo deste aparelho.</span></div>':"")
     +'<main id="content">'+viewCliente(true)+'</main></div>'+(ui.modal?ui.modal:"");
 }
 function drinkCard(d,cart){
@@ -1305,18 +1358,18 @@ function viewConfig(){
     +'<button class="btn primary big section" onclick="saveConfig()">Salvar configurações</button>'
     +'<div class="card section"><h3>☁️ Banco de dados Firestore</h3>'
     +'<p><span class="led '+conn.key+'"><span class="dot"></span>'+esc(conn.label)+'</span></p><p class="small muted">'+esc(conn.reason)+'</p>'
+    +'<p class="small muted">A configuração do projeto <b>vipfichas-990f4</b> já vem embutida no sistema e no catálogo — ninguém precisa colar código. Para trocar de projeto, cole outro firebaseConfig abaixo; para voltar, use o botão de configuração padrão. O que ainda pode faltar no console:</p>'
     +'<ol class="small" style="line-height:1.7;padding-left:20px">'
-    +'<li>Entre em <b>console.firebase.google.com</b> e crie um projeto novo para o VIP Fichas (ex.: <b>vip-fichas</b>).</li>'
+    +'<li>No <b>console.firebase.google.com</b>, abra o projeto <b>vipfichas-990f4</b> (conta bilheteriavipingressos@gmail.com).</li>'
     +'<li>Em <b>Criação → Firestore Database</b>, toque em <b>Criar banco de dados</b>, escolha <b>modo de produção</b> e a região <b>southamerica-east1 (São Paulo)</b>.</li>'
-    +'<li>Em <b>Criação → Authentication → Começar</b>, ative <b>E-mail/senha</b>. Em <b>Configurações → Domínios autorizados</b>, adicione <b>protecheletricabv.github.io</b>.</li>'
-    +'<li>Na página inicial do projeto, toque no ícone <b>&lt;/&gt; (Web)</b>, registre o app e copie o objeto <b>firebaseConfig</b>.</li>'
-    +'<li>Cole o firebaseConfig no campo abaixo, ligue a chave, salve e toque em <b>Testar conexão</b>.</li>'
+    +'<li>Em <b>Criação → Authentication → Começar</b>, ative <b>E-mail/senha</b>. Em <b>Configurações → Domínios autorizados</b>, adicione <b>bilheteriavipingressos-create.github.io</b>.</li>'
     +'<li>Toque em <b>Copiar regras de segurança</b>, abra <b>Firestore Database → Regras</b> no console, apague tudo, cole e toque em <b>Publicar</b>.</li>'
     +'<li>Saia do sistema e, na tela de entrada, use <b>Criar administrador no Firestore e migrar dados</b> com seu e-mail e senha. Pronto: bebidas, clientes, pedidos e estoque passam a sincronizar.</li></ol>'
-    +'<div class="field"><label>firebaseConfig do projeto VIP Fichas</label><textarea id="cfg-firebase" rows="5" placeholder="Cole aqui o objeto firebaseConfig completo (apiKey, authDomain, projectId…)">'+esc(c.firebaseConfig||"")+'</textarea></div>'
+    +'<div class="field"><label>firebaseConfig do projeto VIP Fichas do projeto VIP Fichas</label><textarea id="cfg-firebase" rows="5" placeholder="Cole aqui o objeto firebaseConfig completo (apiKey, authDomain, projectId…)">'+esc(c.firebaseConfig||"")+'</textarea></div>'
     +'<label class="switch-row"><input type="checkbox" id="cfg-firebase-ativo" '+(c.firebaseAtivo?"checked":"")+'><span><b>Usar o Firestore como base principal</b><div class="small muted">Login de operadores pelo Firebase Authentication e coleções sincronizadas em tempo real. O catálogo público lê só o catalogoPublico.</div></span></label>'
     +'<div class="row" style="margin-top:12px"><button class="btn primary" onclick="saveFirebaseConfig()">Salvar e testar conexão</button>'
-    +'<button class="btn" onclick="copyText(FIRESTORE_RULES)">📋 Copiar regras de segurança</button></div>'
+    +'<button class="btn" onclick="copyText(FIRESTORE_RULES)">📋 Copiar regras de segurança</button>'
+    +'<button class="btn ghost" onclick="resetFirebaseConfig()">↩️ Voltar à configuração padrão (vipfichas-990f4)</button></div>'
     +'<div class="field" style="margin-top:14px"><label>Regras de segurança (firestore.rules)</label><pre class="rules">'+esc(FIRESTORE_RULES)+'</pre></div></div>'
     +'<div class="card section"><h3>💾 Backup e dados de teste</h3>'
     +'<div class="row"><button class="btn" onclick="exportBackup()">⬇️ Exportar backup (JSON)</button>'
@@ -1341,16 +1394,17 @@ function saveConfig(){
   c.validityHours=clampInt($("cfg-validity").value,1,8760);c.printWidth=$("cfg-print").value;c.theme=$("cfg-theme").value;c.autoPrint=$("cfg-autoprint").checked;
   save();render();toast("Configurações salvas.","ok");
 }
+function resetFirebaseConfig(){
+  state.config.firebaseConfig=DEFAULT_FIREBASE_CONFIG_TEXT;state.config.firebaseAtivo=true;save();render();
+  toast("Configuração padrão do projeto vipfichas-990f4 restaurada.","ok");checkFirestoreSetup(true);
+}
 function saveFirebaseConfig(){
   var raw=$("cfg-firebase").value.trim(),ativo=$("cfg-firebase-ativo").checked;
-  if(raw&&!parseFirebaseConfig(raw))return toast("Não consegui ler o firebaseConfig. Cole o objeto completo.","err");
+  if(!raw)raw=DEFAULT_FIREBASE_CONFIG_TEXT;
+  if(!parseFirebaseConfig(raw))return toast("Não consegui ler o firebaseConfig. Cole o objeto completo ou apague o campo para usar o padrão.","err");
   state.config.firebaseConfig=raw;state.config.firebaseAtivo=ativo;save();
-  if(ativo&&raw){
-    if(!initFirebase())return toast("Firebase não carregou (internet?). Confira e tente de novo.","err");
-    fs.db.collection("catalogoPublico").limit(1).get()
-      .then(function(){toast("Conexão OK com o Firestore! Agora publique as regras e crie o administrador.","ok");render()})
-      .catch(function(e){toast("Firestore respondeu: "+fsErr(e)+". Publique as regras e tente de novo.","err");render()});
-  }else{render();toast("Firestore desligado: modo local neste aparelho.","ok")}
+  if(ativo){checkFirestoreSetup(true)}
+  else{fs.error="";render();toast("Firestore desligado: modo local neste aparelho.","ok")}
 }
 function exportBackup(){
   var blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
@@ -1363,7 +1417,7 @@ function importBackup(input){
   reader.onload=function(){try{var s=JSON.parse(reader.result);
     if(!s||!s.config||!Array.isArray(s.drinks))throw new Error("arquivo inválido");
     if(!confirm("Importar o backup e substituir os dados atuais deste aparelho?"))return;
-    state=Object.assign(seedState(),s);save();render();toast("Backup importado.","ok");
+    state=Object.assign(seedState(),s);state.config=migrateConfig(Object.assign(seedState().config,s.config));save();render();toast("Backup importado.","ok");
   }catch(e){toast("Backup inválido: "+e.message,"err")}};
   reader.readAsText(file);
 }
@@ -1380,7 +1434,7 @@ function loadPublicCatalog(){
   if(!fsPublicMode()||!fs.db)return;
   fs.db.collection("configPublica").doc("bar").get().then(function(snap){
     if(snap.exists)Object.assign(state.config,snap.data());render();
-  }).catch(function(){});
+  }).catch(function(e){fs.error=fsErr(e);render()});
   fs.db.collection("catalogoPublico").onSnapshot(function(snap){
     var drinks=[],cats=[];
     snap.forEach(function(d){var o=d.data();
@@ -1389,13 +1443,13 @@ function loadPublicCatalog(){
     });
     if(drinks.length)state.drinks=drinks;
     if(cats.length)state.categories=cats;
-    render();
-  },function(){});
+    fs.error="";render();
+  },function(e){fs.error=fsErr(e);render()});
 }
 function init(){
   if(typeof document==="undefined")return;
   loadState();
-  if(state.config.firebaseAtivo&&fsConfigured())initFirebase();
+  if(state.config.firebaseAtivo&&fsConfigured()){initFirebase();checkFirestoreSetup(false)}
   if(IS_CATALOG){ui.view="cliente";loadPublicCatalog();
     var params=new URLSearchParams(location.search);var token=params.get("carteira");
     render();if(token)refreshWallet(token);
@@ -1407,7 +1461,7 @@ if(typeof module!=="undefined"&&module.exports){
   module.exports={pixPayload:pixPayload,pixValid:pixValid,crc16:crc16,seedState:seedState,
     cartItems:cartItems,itemsTotal:itemsTotal,createOrder:createOrder,applyConfirm:applyConfirm,
     applyRedeem:applyRedeem,orderBalance:orderBalance,FIRESTORE_RULES:FIRESTORE_RULES,
-    getState:function(){return state},setState:function(s){state=s}};
+    getState:function(){return state},setState:function(s){state=s},parseFirebaseConfig:parseFirebaseConfig,fsErr:fsErr,migrateConfig:migrateConfig,DEFAULT_FIREBASE_CONFIG:DEFAULT_FIREBASE_CONFIG,DEFAULT_CATALOG_URL:DEFAULT_CATALOG_URL,VIP_VERSION:VIP_VERSION};
 }
 if(typeof document!=="undefined")document.addEventListener("DOMContentLoaded",init);
 </script>

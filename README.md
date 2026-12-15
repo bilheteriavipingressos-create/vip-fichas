@@ -1,4 +1,4 @@
-# VIP Fichas 1.0
+# VIP Fichas 1.1
 
 Sistema de venda de fichas virtuais de cerveja e outras bebidas para bar
 com bastante movimento. O cliente entra no catálogo, coloca as fichas no
@@ -11,9 +11,9 @@ baixar o saldo (retirada parcial permitida).
 | Arquivo | O que é |
 |---|---|
 | `index.html` | Sistema completo (Painel, Catálogo, Caixa, Barman, Bebidas, Categorias, Estoque, Clientes, Pedidos/Carteiras, Resgates, Relatórios, Usuários, Configurações). Pronto para GitHub Pages. |
-| `catalogo.html` | Catálogo público do cliente (mesma base, modo cliente: sem Admin/Barman). URL esperada após publicar: https://protecheletricabv.github.io/vip-fichas/catalogo.html |
+| `catalogo.html` | Catálogo público do cliente (mesma base, modo cliente: sem Admin/Barman). Publicado em https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html (sistema em https://bilheteriavipingressos-create.github.io/vip-fichas/) |
 | `firestore.rules` | Regras de segurança do Firestore (também copiáveis em Configurações → Banco de dados Firestore). |
-| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.0 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
+| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.1 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
 
 ## Como funciona
 
@@ -45,34 +45,31 @@ baixar o saldo (retirada parcial permitida).
   configurações completas (bar, logo, WhatsApp, endereço, Pix, validade,
   impressão, tema claro/escuro, backup JSON, limpar dados de teste).
 
-## Banco de dados: modo local e Firestore
+## Banco de dados: Firestore (projeto vipfichas-990f4 embutido)
 
-Sem `firebaseConfig`, o sistema roda **100% local** no aparelho/navegador
-(dados no `localStorage`) — ideal para testar. Para sincronizar entre
-celular do cliente, caixa e barman, ligue o Firestore:
+A configuração pública do projeto Firebase **vipfichas-990f4** já vem
+embutida no `index.html` e no `catalogo.html` (o firebaseConfig não é
+senha; quem protege os dados são as regras) — sistema e catálogo abrem
+ligados a ele, sem colar código. Em **Configurações → Banco de dados
+Firestore** dá para trocar de projeto ou voltar à configuração padrão.
+Se banco/Auth/regras ainda não estiverem prontos, o sistema mostra o
+guia na tela de entrada e mantém o modo local de teste acessível.
 
-1. Entre em **console.firebase.google.com** e crie um projeto novo para o
-   VIP Fichas (ex.: `vip-fichas`).
+Passos que faltam no console (conta bilheteriavipingressos@gmail.com):
+
+1. **console.firebase.google.com** → projeto **vipfichas-990f4**.
 2. **Criação → Firestore Database → Criar banco de dados**: modo de
    **produção**, região **southamerica-east1 (São Paulo)**.
 3. **Criação → Authentication → Começar**: ative **E-mail/senha**. Em
    **Configurações → Domínios autorizados**, adicione
-   `protecheletricabv.github.io`.
-4. Na página inicial do projeto, toque no ícone **`</>` (Web)**, registre
-   o app e copie o objeto **firebaseConfig**.
-5. No sistema, **Configurações → Banco de dados Firestore**: cole o
-   firebaseConfig, ligue a chave "Usar o Firestore", salve e toque em
-   **Salvar e testar conexão**.
-6. Toque em **Copiar regras de segurança**, abra **Firestore Database →
-   Regras** no console, apague tudo, cole e **Publicar** (o mesmo texto
-   está em `firestore.rules`).
-7. Saia do sistema e, na tela de entrada, use **Criar administrador no
-   Firestore e migrar dados** com seu e-mail e senha. Bebidas, categorias,
+   `bilheteriavipingressos-create.github.io`.
+4. No sistema, **Copiar regras de segurança** (tela de entrada ou
+   Configurações), abra **Firestore Database → Regras** no console,
+   apague tudo, cole e **Publicar** (o mesmo texto está em
+   `firestore.rules`).
+5. Na tela de entrada do sistema, use **Criar administrador no
+   Firestore e migrar dados** com e-mail e senha. Bebidas, categorias,
    clientes, pedidos, estoque e configurações sobem para o Firestore.
-8. Depois de criado o projeto, o `firebaseConfig` deve ser embutido no
-   `index.html`/`catalogo.html` antes de publicar no GitHub Pages, para o
-   catálogo público do cliente enxergar o banco (o firebaseConfig não é
-   senha; quem protege os dados são as regras).
 
 Coleções sincronizadas: `configuracoes`, `categorias`, `bebidas`,
 `catalogoPublico` (sem custo e sem estoque exato), `configPublica`,
@@ -101,8 +98,13 @@ repositório, em arquivo local protegido).
 - Bebidas e preços ainda são os de exemplo do MVP aprovado (editáveis no
   Admin); falta Jackson mandar o cardápio/preços reais e o nome do bar
   (hoje "Meu Bar", Pix padrão `protech.eletricabv@gmail.com`).
-- Ainda **não publicado** no GitHub (repositório `vip-fichas` a criar na
-  publicação) e sem projeto Firebase criado — por isso o Firestore e a
-  câmera física só podem ser validados depois, no aparelho.
+- Publicado no GitHub na conta **bilheteriavipingressos-create**
+  (repositório `vip-fichas`); a versão 1.1 local, com o firebaseConfig
+  embutido, ainda precisa ser republicada pelo agente principal.
+- Verificação em 2026-12-15: o projeto/app Web `vipfichas-990f4`
+  existem, mas o Firestore Database ainda não foi criado e o
+  Authentication ainda não foi ativado — faltam os passos acima, além
+  de publicar as regras e criar o administrador. Câmera física só no
+  aparelho.
 - Próxima fase sugerida: Pix dinâmico com confirmação automática via
   provedor + webhook, para a ficha liberar sozinha em bar lotado.
