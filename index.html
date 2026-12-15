@@ -150,14 +150,14 @@ body.light h2 .ic,body.light h3 .ic,body.light .drink .photo .ic,body.light .thu
 <div id="toast" role="status"></div>
 <script>
 "use strict";
-/* VIP Fichas 1.6 — fichas virtuais de bebidas: catálogo do cliente,
+/* VIP Fichas 1.7 — fichas virtuais de bebidas: catálogo do cliente,
    Pix por QR Code na tela, QR carteira com saldo, barman, caixa e
    backend completo. Firebase do projeto vipfichas-990f4 já embutido
    como padrão (configuração pública, não é senha): sistema e catálogo
    abrem ligados a ele. Se banco/Auth/regras ainda não estiverem
    prontos no console, o sistema orienta os passos e mantém o modo
    local de teste acessível, sem prender o operador fora. */
-var VIP_VERSION="1.6";
+var VIP_VERSION="1.7";
 var DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyByYvO4Zuao_GTEPoAWpWZE83Ji1FQPDEA",authDomain:"vipfichas-990f4.firebaseapp.com",projectId:"vipfichas-990f4",storageBucket:"vipfichas-990f4.firebasestorage.app",messagingSenderId:"551415446693",appId:"1:551415446693:web:5a001557b6a9426122a14c"};
 var DEFAULT_FIREBASE_CONFIG_TEXT=JSON.stringify(DEFAULT_FIREBASE_CONFIG,null,2);
 var DEFAULT_CATALOG_URL="https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html";
@@ -274,8 +274,32 @@ function code6(){var a=new Uint32Array(1);if(typeof crypto!=="undefined"&&crypto
 function money(v){return "R$ "+Number(v||0).toFixed(2).replace(".",",")}
 function parseMoney(s){if(typeof s==="number")return s;var n=parseFloat(String(s||"").replace(/[^\d,.-]/g,"").replace(/\.(?=\d{3})/g,"").replace(",","."));return isNaN(n)?0:Math.round(n*100)/100}
 function onlyDigits(s){return String(s||"").replace(/\D/g,"")}
-function todayKey(ts){var d=new Date(ts||Date.now());return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
-function fmtDate(ts){if(!ts)return"—";var d=new Date(ts);return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
+function todayKey(ts){var d=new Date(tsOf(ts)||Date.now());return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+function fmtDate(ts){var t=tsOf(ts);if(!t)return"—";var d=new Date(t);return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
+/* Data em qualquer formato (número ms/s, ISO, Timestamp do Firestore)
+   vira milissegundos; sem data/inválida = 0 (vai para o fim da lista). */
+function tsOf(v){
+  if(v==null||v==="")return 0;
+  if(typeof v==="number")return isFinite(v)?(v>1e8&&v<1e11?v*1000:v):0;
+  if(v instanceof Date){var t=v.getTime();return isNaN(t)?0:t}
+  if(typeof v==="object"){
+    if(typeof v.toMillis==="function"){try{return v.toMillis()||0}catch(e){return 0}}
+    var sec=typeof v.seconds==="number"?v.seconds:(typeof v._seconds==="number"?v._seconds:null);
+    if(sec!=null)return sec*1000+Math.floor((v.nanoseconds||v._nanoseconds||0)/1e6);
+    return 0;
+  }
+  var str=String(v).trim();
+  if(/^\d+(\.\d+)?$/.test(str))return tsOf(Number(str));
+  var p=Date.parse(str);return isNaN(p)?0:p;
+}
+/* Histórico cronológico: mais recente no topo (1.7). Desempate estável
+   pela ordem original; item sem data fica no fim. Não altera a lista
+   original (retorna cópia ordenada). */
+function byNewest(list){
+  return (list||[]).map(function(x,idx){return{x:x,idx:idx,t:tsOf(x&&x.createdAt)}})
+    .sort(function(a,b){return b.t-a.t||a.idx-b.idx})
+    .map(function(o){return o.x});
+}
 function norm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
 function clampInt(v,min,max){v=parseInt(v,10);if(isNaN(v))v=min;return Math.max(min,Math.min(max,v))}
 function toast(msg,kind){var t=$("toast");if(!t)return;t.textContent=msg;t.className=kind||"";t.style.display="block";clearTimeout(t._h);t._h=setTimeout(function(){t.style.display="none"},3600)}
@@ -345,7 +369,7 @@ function sortedWalletItems(items){return (items||[]).map(function(i,idx){return{
   var pa=itemNeedsPrep(a.i)?1:0,pb=itemNeedsPrep(b.i)?1:0;if(pa!==pb)return pa-pb;
   return a.idx-b.idx}).map(function(x){return x.i})}
 function queuedQty(o,drinkId){return (o.prepQueue||[]).filter(function(q){return q.drinkId===drinkId}).reduce(function(a,q){return a+(q.qty||1)},0)}
-function prepQueueAll(){var out=[];state.orders.forEach(function(o){(o.prepQueue||[]).forEach(function(q){out.push(Object.assign({},q,{token:o.token,code:o.code,clientName:q.clientName||o.clientName}))})});return out.sort(function(a,b){return a.createdAt-b.createdAt})}
+function prepQueueAll(){var out=[];state.orders.forEach(function(o){(o.prepQueue||[]).forEach(function(q){out.push(Object.assign({},q,{token:o.token,code:o.code,clientName:q.clientName||o.clientName}))})});return out.sort(function(a,b){return tsOf(a.createdAt)-tsOf(b.createdAt)})}
 function pickFastItem(o){
   var ready=(o.items||[]).filter(function(i){return (i.qty-(i.redeemed||0))>0&&!itemNeedsPrep(i)});
   ready.sort(function(a,b){var da=drinkById(a.drinkId),db=drinkById(b.drinkId);
@@ -1088,7 +1112,7 @@ function walletHtml(o){
   var rows=sortedWalletItems(o.items).map(function(i){var s=i.qty-(i.redeemed||0);
     if(s<=0)return '<div class="row" style="opacity:.55"><span class="grow">'+esc(i.name)+'</span><span class="badge">Retirado</span><span class="small muted">de '+i.qty+"</span></div>";
     return '<div class="row"><span class="grow">'+esc(i.name)+'</span><span class="badge orange">'+s+" restante(s)</span><span class='small muted'>de "+i.qty+"</span></div>"}).join("");
-  var hist=state.redemptions.filter(function(r){return r.orderId===o.id}).map(function(r){
+  var hist=byNewest(state.redemptions.filter(function(r){return r.orderId===o.id})).map(function(r){
     return '<div class="small muted">'+fmtDate(r.createdAt)+" — "+r.items.map(function(i){return i.qty+"× "+esc(i.name)}).join(", ")+"</div>"}).join("");
   return '<div class="qrbox"><div data-qr="'+esc(o.token)+'" data-size="250"></div>'
     +'<div class="small">VIP Fichas · '+esc(state.config.barName)+'</div>'
@@ -1186,10 +1210,11 @@ function viewPainel(){
     +ultimos7.map(function(x){return '<div class="bar-row"><span>'+x.label+'</span><div class="bar-track"><div class="bar-fill" style="width:'+Math.round(x.value/maxV*100)+'%"></div></div><b>'+money(x.value)+'</b></div>'}).join("")+'</div>'
     +'<div class="card section"><h3>'+icon("cerveja")+' Bebidas mais vendidas hoje</h3>'
     +(top.length?top.map(function(x){return '<div class="bar-row"><span>'+esc(x.name)+'</span><div class="bar-track"><div class="bar-fill" style="width:'+Math.round(x.qty/maxQ*100)+'%"></div></div><b>'+x.qty+'</b></div>'}).join(""):'<p class="muted">Sem vendas pagas hoje ainda.</p>')+'</div></div>'
-    +'<div class="card section"><h3>'+icon("lista")+' Últimos pedidos</h3>'+ordersTable(state.orders.slice(0,8),true)+'</div>';
+    +'<div class="card section"><h3>'+icon("lista")+' Últimos pedidos</h3>'+ordersTable(byNewest(state.orders).slice(0,8),true)+'</div>';
 }
 
 function ordersTable(orders,compact){
+  orders=byNewest(orders);
   if(!orders.length)return '<div class="empty">'+icon("ticket")+'Nenhum pedido ainda.</div>';
   return '<div class="tablewrap"><table><tr><th>Código</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Pagamento</th><th>Status</th><th>Saldo</th>'+(compact?"":"<th>Ações</th>")+'</tr>'
     +orders.map(function(o){return '<tr><td><b>'+esc(o.code)+'</b><div class="small muted">'+fmtDate(o.createdAt)+'</div></td>'
@@ -1337,7 +1362,7 @@ function fastBarHtml(){
 }
 function viewBarman(){
   var o=ui.barmanOrder?orderByToken(ui.barmanOrder):null;
-  var recentes=state.redemptions.slice(0,10);
+  var recentes=byNewest(state.redemptions).slice(0,10);
   var fast=ui.fastMode;
   return '<h2>'+icon("drink")+' Barman — liberar bebida</h2>'
     +'<div class="card section">'+fastToggleHtml()
@@ -1493,7 +1518,7 @@ function barmanLookup(){
   var name=norm(($("bm-name")||{}).value||"");
   if(code){var o=state.orders.find(function(x){return x.code===code||x.token===code});
     if(o)return barmanOpen(o.token);return toast("Código não encontrado. Confira os 6 dígitos e tente de novo.","err")}
-  if(name){var list=state.orders.filter(function(x){return norm(x.clientName).indexOf(name)>=0}).slice(0,10);
+  if(name){var list=byNewest(state.orders.filter(function(x){return norm(x.clientName).indexOf(name)>=0})).slice(0,10);
     $("bm-results").innerHTML=list.length?list.map(function(x){
       return '<div class="row" style="margin-top:8px"><span class="grow"><b>'+esc(x.clientName)+'</b> · '+esc(x.code)+" · saldo "+orderBalance(x)+'</span>'+orderStatusBadge(x)+'<button class="btn small primary" onclick="barmanOpen(\''+x.token+'\')">Abrir</button></div>'}).join("")
       :'<p class="muted" style="margin-top:8px">Nenhum cliente encontrado.</p>';return}
@@ -1635,7 +1660,7 @@ function viewEstoque(){
     +'</table></div></div>'
     +'<div class="card section"><h3>'+icon("lista")+' Histórico de movimentações</h3>'
     +(state.movements.length?'<div class="tablewrap"><table><tr><th>Data</th><th>Bebida</th><th>Tipo</th><th>Qtd</th><th>Saldo após</th><th>Motivo</th><th>Operador</th></tr>'
-      +state.movements.slice(0,60).map(function(m){return '<tr><td class="small">'+fmtDate(m.createdAt)+'</td><td>'+esc(m.drinkName||"")+'</td><td>'+esc(m.type)+'</td><td><b>'+(m.qty>0?"+":"")+m.qty+'</b></td><td>'+(m.balanceAfter==null?"—":m.balanceAfter)+'</td><td class="small">'+esc(m.reason||"")+'</td><td class="small">'+esc(m.operator||"")+'</td></tr>'}).join("")
+      +byNewest(state.movements).slice(0,60).map(function(m){return '<tr><td class="small">'+fmtDate(m.createdAt)+'</td><td>'+esc(m.drinkName||"")+'</td><td>'+esc(m.type)+'</td><td><b>'+(m.qty>0?"+":"")+m.qty+'</b></td><td>'+(m.balanceAfter==null?"—":m.balanceAfter)+'</td><td class="small">'+esc(m.reason||"")+'</td><td class="small">'+esc(m.operator||"")+'</td></tr>'}).join("")
       +'</table></div>':'<p class="muted">Nenhuma movimentação ainda.</p>')+'</div>';
 }
 function renderKeep(el){var v=el.value;render();var n=document.querySelector('#content input');if(n){n.focus();n.value=v}}
@@ -1722,7 +1747,7 @@ function viewPedidos(){
 function viewResgates(){
   return '<h2>'+icon("checkCirculo")+' Bebidas liberadas no balcão</h2><div class="card">'
     +(state.redemptions.length?'<div class="tablewrap"><table><tr><th>Data</th><th>Cliente</th><th>Pedido</th><th>Bebidas liberadas</th><th>Barman</th></tr>'
-      +state.redemptions.slice(0,100).map(function(r){return '<tr><td class="small">'+fmtDate(r.createdAt)+'</td><td><b>'+esc(r.clientName)+'</b></td><td>'+esc(r.orderCode)+'</td><td>'+r.items.map(function(i){return (r.type==="estorno"?"desfez 1× ":i.qty+"× ")+esc(i.name)}).join(", ")+(r.type==="estorno"?' <span class="badge warn">estorno</span>':"")+'</td><td>'+esc(r.operator||"")+'</td></tr>'}).join("")
+      +byNewest(state.redemptions).slice(0,100).map(function(r){return '<tr><td class="small">'+fmtDate(r.createdAt)+'</td><td><b>'+esc(r.clientName)+'</b></td><td>'+esc(r.orderCode)+'</td><td>'+r.items.map(function(i){return (r.type==="estorno"?"desfez 1× ":i.qty+"× ")+esc(i.name)}).join(", ")+(r.type==="estorno"?' <span class="badge warn">estorno</span>':"")+'</td><td>'+esc(r.operator||"")+'</td></tr>'}).join("")
       +'</table></div>':'<p class="muted">Nenhum resgate ainda.</p>')+'</div>';
 }
 function reportData(day){

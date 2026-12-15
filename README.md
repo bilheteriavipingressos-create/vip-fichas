@@ -1,4 +1,4 @@
-# VIP Fichas 1.6
+# VIP Fichas 1.7
 
 Sistema de venda de fichas virtuais de cerveja e outras bebidas para bar
 com bastante movimento. O cliente entra no catálogo, coloca as fichas no
@@ -13,7 +13,7 @@ baixar o saldo (retirada parcial permitida).
 | `index.html` | Sistema completo (Painel, Catálogo, Caixa, Barman, Bebidas, Categorias, Estoque, Clientes, Pedidos/Carteiras, Resgates, Relatórios, Usuários, Configurações). Pronto para GitHub Pages. |
 | `catalogo.html` | Catálogo público do cliente (mesma base, modo cliente: sem Admin/Barman). Publicado em https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html (sistema em https://bilheteriavipingressos-create.github.io/vip-fichas/) |
 | `firestore.rules` | Regras de segurança do Firestore (também copiáveis em Configurações → Banco de dados Firestore). |
-| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.6 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
+| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.7 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
 
 ## Como funciona
 
@@ -80,6 +80,13 @@ baixar o saldo (retirada parcial permitida).
   primeiro os itens com saldo (prontos antes de preparo). Vale logo
   após a liberação que zera o item, e a quantidade selecionada dele é
   limpa para não liberar fantasma.
+- **Mais recente no topo (1.7):** Pedidos (com qualquer filtro/busca),
+  Últimas liberações do Barman, Resgates, histórico do cliente,
+  histórico da carteira, Últimos pedidos do Painel e movimentações de
+  estoque listam do mais recente para o mais antigo (estornos na posição
+  cronológica deles; item sem data vai para o fim). A fila de preparo
+  continua mais antigo primeiro (quem espera há mais tempo) e a carteira
+  mantém saldo primeiro/zerado no fim.
 - **Caixa:** venda presencial (Pix com QR na tela, dinheiro com troco,
   cartão), gera a carteira/QR e imprime cupom 80mm/58mm (com reimpressão
   em Pedidos).
@@ -149,9 +156,10 @@ repositório, em arquivo local protegido).
   (repositório `vip-fichas`); a versão 1.3 (login limpo) foi publicada e
   verificada no ar em 2026-12-15, assim como a 1.4 (ícones SVG e
   simplificação) e a 1.5 (Balcão Rápido, fila de preparo, carteira em
-  tela cheia e menu recolhível). A versão 1.6 (item zerado sem botões e
-  no fim da carteira) está pronta localmente (sistema, catálogo e APK)
-  aguardando republicação pelo agente principal.
+  tela cheia e menu recolhível), a 1.6 (item zerado sem botões e no fim
+  da carteira). A versão 1.7 (pedidos e liberações mais recentes no
+  topo) está pronta localmente (sistema, catálogo e APK) aguardando
+  republicação pelo agente principal.
 - Em produção desde 2026-12-15: Firestore `vipfichas-990f4` criado,
   Authentication e-mail/senha ativo, domínio autorizado, regras
   publicadas, administrador criado e dados migrados (catálogo público
