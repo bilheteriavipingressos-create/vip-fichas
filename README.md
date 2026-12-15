@@ -1,4 +1,4 @@
-# VIP Fichas 1.3
+# VIP Fichas 1.4
 
 Sistema de venda de fichas virtuais de cerveja e outras bebidas para bar
 com bastante movimento. O cliente entra no catálogo, coloca as fichas no
@@ -13,13 +13,26 @@ baixar o saldo (retirada parcial permitida).
 | `index.html` | Sistema completo (Painel, Catálogo, Caixa, Barman, Bebidas, Categorias, Estoque, Clientes, Pedidos/Carteiras, Resgates, Relatórios, Usuários, Configurações). Pronto para GitHub Pages. |
 | `catalogo.html` | Catálogo público do cliente (mesma base, modo cliente: sem Admin/Barman). Publicado em https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html (sistema em https://bilheteriavipingressos-create.github.io/vip-fichas/) |
 | `firestore.rules` | Regras de segurança do Firestore (também copiáveis em Configurações → Banco de dados Firestore). |
-| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.3 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
+| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.4 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
 
 ## Como funciona
 
-- **Login (1.3):** tela limpa só com Usuário (e-mail), Senha, Entrar e
+- **Login:** tela limpa só com Usuário (e-mail), Senha, Entrar e
   Recuperar senha (link de redefinição enviado pelo Firebase Authentication
   para o e-mail digitado).
+- **Ícones e simplicidade (1.4):** todos os ícones da interface são SVG
+  inline (zero emoji, inclusive logo, bebidas/categorias sem foto, botões
+  e favicon); bebidas/categorias guardam o nome do ícone (ex.: `cerveja`)
+  e valores antigos em emoji vindos do Firestore são convertidos na
+  exibição pela categoria/nome. Menu agrupado (Dia a dia / Cadastros /
+  Gestão), botões e áreas de toque maiores (48px+), passos numerados no
+  Caixa e no catálogo, botão Adicionar direto nos cards, nome do cliente
+  opcional no caixa, Barman com "Ler QR Code" grande, código de 6 dígitos
+  em destaque e botão Liberar com a quantidade, Painel com ações rápidas
+  (Vender ficha / Liberar bebida / Conferir Pix) e números essenciais
+  primeiro, tela **Como usar** no menu (Caixa, Barman e Cliente em 3
+  passos) e LED discreto só com "Conectado"/"Sem conexão" (detalhes
+  técnicos ficam em Configurações).
 
 - **Cliente:** categorias, busca, cards com foto/ícone, preço e selo
   ESGOTADO, carrinho, checkout (nome, WhatsApp, mesa, CPF opcional),
@@ -56,8 +69,8 @@ embutida no `index.html` e no `catalogo.html` (o firebaseConfig não é
 senha; quem protege os dados são as regras) — sistema e catálogo abrem
 ligados a ele, sem colar código. Em **Configurações → Banco de dados
 Firestore** dá para trocar de projeto ou voltar à configuração padrão.
-Se banco/Auth/regras ainda não estiverem prontos, o sistema mostra o
-guia na tela de entrada e mantém o modo local de teste acessível.
+Se banco/Auth/regras ainda não estiverem prontos, o guia fica em
+Configurações e o modo local de teste continua acessível.
 
 Passos que faltam no console (conta bilheteriavipingressos@gmail.com):
 
@@ -67,13 +80,12 @@ Passos que faltam no console (conta bilheteriavipingressos@gmail.com):
 3. **Criação → Authentication → Começar**: ative **E-mail/senha**. Em
    **Configurações → Domínios autorizados**, adicione
    `bilheteriavipingressos-create.github.io`.
-4. No sistema, **Copiar regras de segurança** (tela de entrada ou
-   Configurações), abra **Firestore Database → Regras** no console,
-   apague tudo, cole e **Publicar** (o mesmo texto está em
-   `firestore.rules`).
-5. Na tela de entrada do sistema, use **Criar administrador no
-   Firestore e migrar dados** com e-mail e senha. Bebidas, categorias,
-   clientes, pedidos, estoque e configurações sobem para o Firestore.
+4. No sistema, em Configurações, **Copiar regras de segurança**, abra
+   **Firestore Database → Regras** no console, apague tudo, cole e
+   **Publicar** (o mesmo texto está em `firestore.rules`).
+5. Crie o administrador e migre os dados (feito em 2026-12-15).
+   Bebidas, categorias, clientes, pedidos, estoque e configurações
+   sincronizam pelo Firestore.
 
 Coleções sincronizadas: `configuracoes`, `categorias`, `bebidas`,
 `catalogoPublico` (sem custo e sem estoque exato), `configPublica`,
@@ -103,13 +115,12 @@ repositório, em arquivo local protegido).
   Admin); falta Jackson mandar o cardápio/preços reais e o nome do bar
   (hoje "Meu Bar", Pix padrão `protech.eletricabv@gmail.com`).
 - Publicado no GitHub na conta **bilheteriavipingressos-create**
-  (repositório `vip-fichas`); a versão 1.2 local (menu com fonte maior e ícones SVG),
-  com o firebaseConfig embutido, ainda precisa ser republicada pelo
-  agente principal.
-- Verificação em 2026-12-15: o projeto/app Web `vipfichas-990f4`
-  existem, mas o Firestore Database ainda não foi criado e o
-  Authentication ainda não foi ativado — faltam os passos acima, além
-  de publicar as regras e criar o administrador. Câmera física só no
-  aparelho.
+  (repositório `vip-fichas`); a versão 1.3 (login limpo) foi publicada e
+  verificada no ar em 2026-12-15. A versão 1.4 está pronta localmente
+  (sistema, catálogo e APK) aguardando republicação pelo agente principal.
+- Em produção desde 2026-12-15: Firestore `vipfichas-990f4` criado,
+  Authentication e-mail/senha ativo, domínio autorizado, regras
+  publicadas, administrador criado e dados migrados (catálogo público
+  lendo do Firestore). Câmera física só no aparelho.
 - Próxima fase sugerida: Pix dinâmico com confirmação automática via
   provedor + webhook, para a ficha liberar sozinha em bar lotado.
