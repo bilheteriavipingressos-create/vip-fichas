@@ -1,4 +1,4 @@
-# VIP Fichas 1.10
+# VIP Fichas 1.11
 
 Sistema de venda de fichas virtuais de cerveja e outras bebidas para bar
 com bastante movimento. O cliente entra no catálogo, coloca as fichas no
@@ -13,7 +13,7 @@ baixar o saldo (retirada parcial permitida).
 | `index.html` | Sistema completo (Painel, Catálogo, Caixa, Barman, Bebidas, Categorias, Estoque, Clientes, Pedidos/Carteiras, Resgates, Relatórios, Usuários, Configurações). Pronto para GitHub Pages. |
 | `catalogo.html` | Catálogo público do cliente (mesma base, modo cliente: sem Admin/Barman). Publicado em https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html (sistema em https://bilheteriavipingressos-create.github.io/vip-fichas/) |
 | `firestore.rules` | Regras de segurança do Firestore (também copiáveis em Configurações → Banco de dados Firestore). |
-| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.10 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
+| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.11 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
 
 ## Como funciona
 
@@ -33,6 +33,20 @@ baixar o saldo (retirada parcial permitida).
   primeiro, tela **Como usar** no menu (Caixa, Barman e Cliente em 3
   passos) e LED discreto só com "Conectado"/"Sem conexão" (detalhes
   técnicos ficam em Configurações).
+- **Layout acessível (1.11):** revisão visual de todo o sistema sem
+  mudar nenhuma regra — alvos de toque de 48px ou mais (botões, chips,
+  menu, −/+ de 54px), texto base maior, contraste forte nos temas claro
+  e escuro (inclusive textos secundários), foco visível para teclado,
+  rótulos ARIA nos botões de ícone, diálogos e interruptores, e cores
+  com função (laranja = ação principal, verde = liberar, vermelho =
+  cancelar/erro). A aba **Barman** foi despoluída: uma ação principal
+  gigante ("Ler QR Code do cliente" ou a câmera aberta no Balcão
+  Rápido), interruptor logo abaixo, código de 6 dígitos/busca por nome
+  recolhível em "Sem QR?", fila de preparo discreta quando vazia e em
+  destaque com contador quando há drink esperando, e últimas
+  liberações fechadas por padrão. Caixa com total sempre visível numa
+  barra fixa, catálogo com cards/preço/Adicionar grandes e carrinho
+  fixo legível, Painel com números grandes primeiro.
 
 - **Cliente:** categorias, busca, cards com foto/ícone, preço e selo
   ESGOTADO, carrinho, checkout (nome, WhatsApp, mesa, CPF opcional),
@@ -194,8 +208,11 @@ repositório, em arquivo local protegido).
   selecionáveis para retirada) foi publicada e verificada no ar em
   2026-12-15. A versão 1.10 (mesmo diálogo de itens no escaneamento
   normal do Barman, código de 6 dígitos e busca por nome, com bip de
-  leitura nos dois modos) está pronta localmente (sistema, catálogo e
-  APK) aguardando republicação pelo agente principal.
+  leitura nos dois modos) foi publicada e verificada no ar em
+  2026-12-15. A versão 1.11 (layout acessível em todo o sistema e aba
+  Barman despoluída, sem mudar regras) está pronta localmente
+  (sistema, catálogo e APK) aguardando republicação pelo agente
+  principal.
 - Em produção desde 2026-12-15: Firestore `vipfichas-990f4` criado,
   Authentication e-mail/senha ativo, domínio autorizado, regras
   publicadas, administrador criado e dados migrados (catálogo público
