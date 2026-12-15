@@ -1,0 +1,93 @@
+rules_version = '2';
+// VIP Fichas — regras de segurança do Firestore
+// Catálogo público: só lê catalogoPublico/configPublica, cria cliente e
+// pedido aguardando pagamento e lê a própria carteira pelo token (get,
+// sem listagem). Operador autenticado com permissão faz o resto.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function profile() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+    function isOp() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && profile().ativo == true;
+    }
+    function isAdmin() { return isOp() && profile().cargo == 'Administrador'; }
+    function can(mod) {
+      return isAdmin() || (isOp() && profile().permissoes[mod] == true);
+    }
+    // Catálogo público (sem custo e sem estoque exato)
+    match /catalogoPublico/{doc} {
+      allow read: if true;
+      allow write: if can('bebidas');
+    }
+    match /configPublica/{doc} {
+      allow read: if true;
+      allow write: if can('configuracoes');
+    }
+    // Configurações internas e marcador de primeiro administrador
+    match /configuracoes/{doc} {
+      allow read: if isOp();
+      allow write: if can('configuracoes');
+    }
+    // Usuários: cada um lê o próprio perfil; administrador gerencia.
+    // Primeiro administrador: só enquanto não existe configuracoes/bootstrap.
+    match /usuarios/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid && (
+        isAdmin()
+        || (!exists(/databases/$(database)/documents/configuracoes/bootstrap)
+            && request.resource.data.cargo == 'Administrador')
+      );
+      allow update, delete: if isAdmin();
+    }
+    match /categorias/{doc} {
+      allow read: if isOp();
+      allow write: if can('categorias');
+    }
+    match /bebidas/{doc} {
+      allow read: if isOp();
+      allow write: if can('bebidas') || can('estoque') || can('caixa') || can('pedidos');
+    }
+    // Clientes: público pode se cadastrar; leitura/gestão só operador.
+    match /clientes/{doc} {
+      allow create: if request.resource.data.nome is string
+        && request.resource.data.nome.size() > 0
+        && request.resource.data.nome.size() <= 120;
+      allow read: if can('clientes') || can('caixa') || can('pedidos');
+      allow update, delete: if can('clientes');
+    }
+    // Pedidos/carteiras: id do documento = token forte da carteira.
+    // Público cria aguardando pagamento, lê pelo token (get) e marca
+    // 'já paguei'. Confirmar, cancelar e baixar fichas: só operador.
+    match /pedidos/{token} {
+      allow get: if true;
+      allow list: if isOp();
+      allow create: if request.resource.data.status in ['aguardando', 'aguardando_conferencia']
+        && request.resource.data.total is number
+        && request.resource.data.total > 0
+        && request.resource.data.itens is list
+        && request.resource.data.itens.size() > 0
+        && request.resource.data.itens.size() <= 50;
+      allow update: if can('pedidos') || can('caixa') || can('barman')
+        || (resource.data.status == 'aguardando'
+            && request.resource.data.status == 'aguardando_conferencia'
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['status', 'atualizadoEm']));
+      allow delete: if isAdmin();
+    }
+    match /resgates/{doc} {
+      allow read: if isOp();
+      allow create: if can('barman') || can('pedidos');
+      allow update, delete: if isAdmin();
+    }
+    match /movimentacoes/{doc} {
+      allow read: if isOp();
+      allow create: if can('estoque') || can('caixa') || can('pedidos');
+      allow update, delete: if isAdmin();
+    }
+  }
+}
