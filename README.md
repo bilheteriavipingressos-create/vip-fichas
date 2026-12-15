@@ -1,4 +1,4 @@
-# VIP Fichas 1.13
+# VIP Fichas 1.14
 
 Sistema de venda de fichas virtuais de cerveja e outras bebidas para bar
 com bastante movimento. O cliente entra no catálogo, coloca as fichas no
@@ -13,7 +13,7 @@ baixar o saldo (retirada parcial permitida).
 | `index.html` | Sistema completo (Painel, Catálogo, Caixa, Barman, Bebidas, Categorias, Estoque, Clientes, Pedidos/Carteiras, Resgates, Relatórios, Usuários, Configurações). Pronto para GitHub Pages. |
 | `catalogo.html` | Catálogo público do cliente (mesma base, modo cliente: sem Admin/Barman). Publicado em https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html (sistema em https://bilheteriavipingressos-create.github.io/vip-fichas/) |
 | `firestore.rules` | Regras de segurança do Firestore (também copiáveis em Configurações → Banco de dados Firestore). |
-| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.13 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
+| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.14 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
 
 ## Como funciona
 
@@ -69,6 +69,22 @@ baixar o saldo (retirada parcial permitida).
   Painel, no histórico do cliente, no estoque e nas movimentações, e
   nos relatórios por bebida. Bebida sem foto continua com o ícone SVG,
   e item já retirado mostra a foto esmaecida com o selo Retirado.
+
+- **Venda no Caixa sem corrida com a nuvem (1.14):** corrigido o erro
+  "Pedido não encontrado no Firestore" ao confirmar venda em
+  dinheiro/cartão. A causa: o pedido era criado só no aparelho, entrava
+  no envio em lote 600ms depois, e a confirmação imediata procurava no
+  banco um documento que ainda não existia (e o carrinho já tinha sido
+  limpo). Agora a venda grava o pedido na nuvem e aguarda antes de
+  confirmar/ativar as fichas e baixar o estoque; se gravar falhar
+  (permissão/regras/internet), a mensagem explica e o carrinho fica
+  intacto para tentar de novo no mesmo pedido, sem duplicar. Clique
+  duplo não duplica venda nem baixa de estoque. O mesmo cuidado vale
+  para confirmar Pix do catálogo, cancelar/estornar, renovar validade
+  e liberar no Barman. O envio em lote também não é mais derrubado por
+  documento que o cargo não pode gravar (configuração pública,
+  resgates/movimentações existentes). Não exige republicar as regras
+  além das da 1.13.
 
 - **Cadastro de usuários consistente (1.13):** criar usuário em
   **Usuários → Novo usuário** cria o login (Firebase Authentication) e o

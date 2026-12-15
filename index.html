@@ -14,7 +14,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <style>
-/* VIP Fichas 1.13 — acesso rápido no rodapé do celular e foto da
+/* VIP Fichas 1.14 — correção da venda no Caixa (pedido gravado na
+   nuvem antes de confirmar; sem corrida com o sync em lote). 1.13:
+   acesso rápido no rodapé do celular e foto da
    bebida (da base de dados) em pedidos, saídas e demais listas.
    Acessibilidade da 1.11 mantida: toque grande (48px+), texto
    legivel, contraste forte nos dois temas, foco visivel e hierarquia
@@ -279,7 +281,7 @@ img.thumb{border:1px solid var(--line)}
    abrem ligados a ele. Se banco/Auth/regras ainda não estiverem
    prontos no console, o sistema orienta os passos e mantém o modo
    local de teste acessível, sem prender o operador fora. */
-var VIP_VERSION="1.13";
+var VIP_VERSION="1.14";
 var DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyByYvO4Zuao_GTEPoAWpWZE83Ji1FQPDEA",authDomain:"vipfichas-990f4.firebaseapp.com",projectId:"vipfichas-990f4",storageBucket:"vipfichas-990f4.firebasestorage.app",messagingSenderId:"551415446693",appId:"1:551415446693:web:5a001557b6a9426122a14c"};
 var DEFAULT_FIREBASE_CONFIG_TEXT=JSON.stringify(DEFAULT_FIREBASE_CONFIG,null,2);
 var DEFAULT_CATALOG_URL="https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html";
@@ -832,14 +834,14 @@ function fsDocId(col,item){return col==="orders"?(item.token||item.id):String(it
 function fsSerialize(col,item){
   var o=JSON.parse(JSON.stringify(item));delete o.passHash;delete o.salt;
   if(col==="users")return userDocData(o);
-  if(col==="orders"){o.itens=o.items;o.atualizadoEm=Date.now()}
+  if(col==="orders"){o.itens=o.items;o.atualizadoEm=Date.now();delete o.syncPending}
   if(col==="clients"){o.nome=o.name}
   return o;
 }
 function fsDeserialize(col,id,data){
   var o=Object.assign({},data);o.id=o.id||id;
   if(col==="users")return normalizeUser(Object.assign({},data,{uid:id}),id);
-  if(col==="orders"){o.items=o.itens||o.items||[];o.token=o.token||id}
+  if(col==="orders"){o.items=o.itens||o.items||[];o.token=o.token||id;o.syncPending=false}
   if(col==="clients"){o.name=o.nome||o.name||""}
   return o;
 }
@@ -861,6 +863,11 @@ function startFsListeners(){
         fs.profile=meDoc;state.users=arr;
         try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){}
         render();return;
+      }
+      if(key==="orders"){
+        var tokens={};arr.forEach(function(o){tokens[o.token]=1});
+        (state.orders||[]).forEach(function(o){if(o.syncPending&&!tokens[o.token])arr.unshift(o)});
+        arr.sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0)});
       }
       if(arr.length||key==="orders"){state[key]=arr;try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){} render()}
     },function(e){if(key!=="users"){fs.error=fsErr(e);render()}});
@@ -884,6 +891,9 @@ function pushAllFs(){
     if(key==="users"&&!souAdmin)return;
     if(key==="categories"&&!can("categorias"))return;
     if(key==="clients"&&!can("clientes"))return;
+    /* Resgates/movimentações já nascem gravados nas transações; reenviar
+       os existentes é update (só admin) e derrubava o lote inteiro. */
+    if((key==="redemptions"||key==="movements")&&!souAdmin)return;
     (state[key]||[]).forEach(function(item){
       if(key==="users"&&!item.uid)return;
       batch.set(fs.db.collection(FS_COLS[key]).doc(fsDocId(key,item)),fsSerialize(key,item),{merge:true});n++;
@@ -893,8 +903,14 @@ function pushAllFs(){
     var cfg=Object.assign({},state.config);delete cfg.firebaseConfig;
     batch.set(fs.db.collection("configuracoes").doc("sistema"),cfg,{merge:true});
   }
-  if(!(can("bebidas")||can("configuracoes")))return batch.commit().catch(function(e){fs.error=fsErr(e);toast("Firestore: "+fs.error,"err")});
-  // catálogo público sem custo/estoque exato
+  var commitPush=function(){return batch.commit().then(function(){
+      state.orders.forEach(function(o){o.syncPending=false});
+      try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){}
+    }).catch(function(e){fs.error=fsErr(e);toast("Firestore: "+fs.error,"err")})};
+  if(!can("bebidas"))return commitPush();
+  // catálogo público sem custo/estoque exato (só quem pode bebidas;
+  // configPublica só quem pode configuracoes — senão o lote inteiro
+  // era negado para Caixa/Barman e nenhum pedido subia)
   state.drinks.forEach(function(d){
     var cat=catById(d.categoryId);
     batch.set(fs.db.collection("catalogoPublico").doc(String(d.id)),{
@@ -906,12 +922,12 @@ function pushAllFs(){
   state.categories.forEach(function(c){
     batch.set(fs.db.collection("catalogoPublico").doc("cat_"+c.id),{id:c.id,kind:"categoria",name:c.name,icon:c.icon||"cerveja",prep:catNeedsPrep(c),active:c.active!==false,sort:c.sort||0},{merge:true});
   });
-  batch.set(fs.db.collection("configPublica").doc("bar"),{
+  if(can("configuracoes"))batch.set(fs.db.collection("configPublica").doc("bar"),{
     barName:state.config.barName,logo:state.config.logo||"",whatsapp:state.config.whatsapp||"",
     address:state.config.address||"",pixKey:state.config.pixKey,pixReceiver:state.config.pixReceiver,
     pixCity:state.config.pixCity,validityHours:state.config.validityHours,catalogUrl:state.config.catalogUrl||""
   },{merge:true});
-  return batch.commit().catch(function(e){fs.error=fsErr(e);toast("Firestore: "+fs.error,"err")});
+  return commitPush();
 }
 function fsDelete(col,id){if(fsMode())fs.db.collection(FS_COLS[col]).doc(String(id)).delete().catch(function(){})}
 function connState(){
@@ -973,14 +989,43 @@ function createOrder(opts){
     items:JSON.parse(JSON.stringify(items)),total:total,payment:opts.payment||"pix",
     status:"aguardando",source:opts.source||"cliente",operator:opts.operator||"",
     createdAt:now,paidAt:0,expiresAt:now+(Number(state.config.validityHours)||24)*3600*1000,
-    redeemKeys:[],confirmKey:""};
+    redeemKeys:[],confirmKey:"",syncPending:!!(fsMode()||fsPublicMode())};
   order.pixPayload=pixPayload({key:state.config.pixKey,amount:total,receiver:state.config.pixReceiver,city:state.config.pixCity,description:desc,txid:"VIP"+order.code});
   state.orders.unshift(order);save();
   if(fsPublicMode()&&!fsMode()){
     fs.db.collection("clientes").doc(client.id).set(fsSerialize("clients",client),{merge:true}).catch(function(){});
-    fs.db.collection("pedidos").doc(order.token).set(fsSerialize("orders",order)).catch(function(e){toast("Firestore: "+fsErr(e),"err")});
+    writeOrderCloud(order).catch(function(e){toast(e.message,"err")});
   }
   return order;
+}
+/* Grava o pedido direto na nuvem e AGUARDA. Antes, a venda do Caixa
+   só entrava no sync em lote (600ms depois) e a confirmação imediata
+   procurava um documento que ainda não existia: "Pedido não encontrado
+   no Firestore", com o carrinho já limpo. */
+function writeOrderCloud(order){
+  if(!fs.db||!fsPublicMode()){order.syncPending=false;return Promise.resolve(order)}
+  return fs.db.collection("pedidos").doc(order.token).set(fsSerialize("orders",order),{merge:true})
+    .then(function(){order.syncPending=false;
+      try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){}
+      return order})
+    .catch(function(e){
+      throw new Error("Não consegui gravar o pedido no banco: "+fsErr(e)+". A venda NÃO foi concluída e o carrinho continua aqui — confira a internet/regras e toque de novo para tentar outra vez.");
+    });
+}
+function remoteOrderOrLocal(snap,order){
+  if(snap.exists)return fsDeserialize("orders",snap.id,snap.data());
+  /* Pedido criado neste aparelho e ainda não gravado na nuvem
+     (venda do Caixa): usa a cópia local e a transação grava. */
+  if(order&&(order.syncPending||order.source==="caixa"))
+    return JSON.parse(JSON.stringify(order));
+  throw new Error("Este pedido não está mais no banco de dados. Atualize a tela e confira em Pedidos; se foi uma venda do caixa, refaça a venda.");
+}
+function friendlyFsError(e){
+  if(e&&/permission|insufficient/i.test(String(e.code||"")+" "+String(e.message||"")))
+    return new Error("Sem permissão no banco de dados: "+fsErr(e)+". Se as regras novas ainda não foram publicadas no console do Firebase, publique e tente de novo — nada foi baixado.");
+  if(e&&/unavailable|network|offline/i.test(String(e.code||"")+" "+String(e.message||"")))
+    return new Error("Sem conexão com o banco de dados. Confira a internet e tente de novo — nada foi baixado.");
+  return e;
 }
 function applyConfirm(order,operator){
   if(order.status==="pago")return{already:true};
@@ -997,8 +1042,7 @@ function confirmOrder(order,operator){
     var ref=fs.db.collection("pedidos").doc(order.token);
     return fs.db.runTransaction(function(tx){
       return tx.get(ref).then(function(snap){
-        if(!snap.exists)throw new Error("Pedido não encontrado no Firestore.");
-        var remote=fsDeserialize("orders",snap.id,snap.data());
+        var remote=remoteOrderOrLocal(snap,order);
         if(remote.status==="pago")return{already:true};
         var reads=remote.items.map(function(i){return tx.get(fs.db.collection("bebidas").doc(String(i.drinkId)))});
         return Promise.all(reads).then(function(snaps){
@@ -1006,16 +1050,16 @@ function confirmOrder(order,operator){
             if(remote.items[idx].qty>st)throw new Error("Estoque insuficiente de "+remote.items[idx].name+".")});
           snaps.forEach(function(s,idx){var d=drinkById(remote.items[idx].drinkId);
             var novo=(s.exists?Number(s.data().stock||0):0)-remote.items[idx].qty;
-            tx.update(fs.db.collection("bebidas").doc(String(remote.items[idx].drinkId)),{stock:novo});
+            tx.set(fs.db.collection("bebidas").doc(String(remote.items[idx].drinkId)),{stock:novo},{merge:true});
             var mov={id:uid("mov_"),drinkId:remote.items[idx].drinkId,drinkName:remote.items[idx].name,type:"saida",qty:-remote.items[idx].qty,reason:"Venda confirmada ("+remote.code+")",operator:operator||operatorName(),createdAt:Date.now(),balanceAfter:novo};
             tx.set(fs.db.collection("movimentacoes").doc(mov.id),mov);if(d)d.stock=novo;state.movements.unshift(mov)});
-          remote.status="pago";remote.paidAt=Date.now();remote.expiresAt=Date.now()+(Number(state.config.validityHours)||24)*3600*1000;
+          remote.status="pago";remote.paidAt=Date.now();remote.syncPending=false;remote.expiresAt=Date.now()+(Number(state.config.validityHours)||24)*3600*1000;
           tx.set(ref,fsSerialize("orders",remote),{merge:true});
           var local=orderByToken(order.token);if(local)Object.assign(local,remote);
           return{already:false};
         });
       });
-    }).then(function(r){save();return r});
+    }).then(function(r){save();return r}).catch(function(e){throw friendlyFsError(e)});
   }
   var r=applyConfirm(order,operator);save();return Promise.resolve(r);
 }
@@ -1043,8 +1087,7 @@ function redeemOrder(order,selections,key,operator){
     var ref=fs.db.collection("pedidos").doc(order.token);
     return fs.db.runTransaction(function(tx){
       return tx.get(ref).then(function(snap){
-        if(!snap.exists)throw new Error("Carteira não encontrada no Firestore.");
-        var remote=fsDeserialize("orders",snap.id,snap.data());
+        var remote=remoteOrderOrLocal(snap,order);
         var before=state.redemptions.length;
         var r=applyRedeem(remote,selections,key,operator);
         if(!r.already){
@@ -1079,8 +1122,7 @@ function queuePrep(order,drinkId,operator,qty){
     var ref=fs.db.collection("pedidos").doc(order.token);
     return fs.db.runTransaction(function(tx){
       return tx.get(ref).then(function(snap){
-        if(!snap.exists)throw new Error("Carteira não encontrada no Firestore.");
-        var remote=fsDeserialize("orders",snap.id,snap.data());
+        var remote=remoteOrderOrLocal(snap,order);
         var entry=applyQueuePrep(remote,drinkId,operator,qty);
         tx.set(ref,fsSerialize("orders",remote),{merge:true});
         var local=orderByToken(order.token);if(local)Object.assign(local,remote);
@@ -1104,8 +1146,7 @@ function deliverPrep(order,entryId,operator){
     var ref=fs.db.collection("pedidos").doc(order.token);
     return fs.db.runTransaction(function(tx){
       return tx.get(ref).then(function(snap){
-        if(!snap.exists)throw new Error("Carteira não encontrada no Firestore.");
-        var remote=fsDeserialize("orders",snap.id,snap.data());
+        var remote=remoteOrderOrLocal(snap,order);
         var before=state.redemptions.length;
         var r=applyDeliverPrep(remote,entryId,key,operator);
         tx.set(ref,fsSerialize("orders",remote),{merge:true});
@@ -1128,8 +1169,7 @@ function removePrep(order,entryId){
     var ref=fs.db.collection("pedidos").doc(order.token);
     return fs.db.runTransaction(function(tx){
       return tx.get(ref).then(function(snap){
-        if(!snap.exists)throw new Error("Carteira não encontrada no Firestore.");
-        var remote=fsDeserialize("orders",snap.id,snap.data());
+        var remote=remoteOrderOrLocal(snap,order);
         var entry=applyRemovePrep(remote,entryId);
         tx.set(ref,fsSerialize("orders",remote),{merge:true});
         var local=orderByToken(order.token);if(local)Object.assign(local,remote);
@@ -1158,8 +1198,7 @@ function undoRedeem(order,drinkId,operator){
     var ref=fs.db.collection("pedidos").doc(order.token);
     return fs.db.runTransaction(function(tx){
       return tx.get(ref).then(function(snap){
-        if(!snap.exists)throw new Error("Carteira não encontrada no Firestore.");
-        var remote=fsDeserialize("orders",snap.id,snap.data());
+        var remote=remoteOrderOrLocal(snap,order);
         var before=state.redemptions.length;
         var r=applyUndoRedeem(remote,drinkId,key,operator);
         if(!r.already){
@@ -1201,8 +1240,7 @@ function fastReleaseOrder(order,readySel,prepSel,key,operator){
     var ref=fs.db.collection("pedidos").doc(order.token);
     return fs.db.runTransaction(function(tx){
       return tx.get(ref).then(function(snap){
-        if(!snap.exists)throw new Error("Carteira não encontrada no Firestore.");
-        var remote=fsDeserialize("orders",snap.id,snap.data());
+        var remote=remoteOrderOrLocal(snap,order);
         var before=state.redemptions.length;
         var r=applyFastRelease(remote,readySel,prepSel,key,operator);
         if(!r.already){
@@ -1252,8 +1290,7 @@ function undoFastRelease(order,release,operator){
     var ref=fs.db.collection("pedidos").doc(order.token);
     return fs.db.runTransaction(function(tx){
       return tx.get(ref).then(function(snap){
-        if(!snap.exists)throw new Error("Carteira não encontrada no Firestore.");
-        var remote=fsDeserialize("orders",snap.id,snap.data());
+        var remote=remoteOrderOrLocal(snap,order);
         var before=state.redemptions.length;
         var r=applyUndoFast(remote,release,key,operator);
         if(!r.already){
@@ -1267,14 +1304,47 @@ function undoFastRelease(order,release,operator){
   }
   var r=applyUndoFast(order,release,key,operator);save();return Promise.resolve(r);
 }
-function cancelOrder(order,refund){
-  if(order.status==="cancelado"||order.status==="estornado")return;
+function applyCancel(order,refund){
+  if(order.status==="cancelado"||order.status==="estornado")return{already:true,movs:[]};
+  var movs=[];
   if(order.status==="pago"){
-    order.items.forEach(function(i){var d=drinkById(i.drinkId);if(!d)return;d.stock+=i.qty;
-      state.movements.unshift({id:uid("mov_"),drinkId:d.id,drinkName:d.name,type:"entrada",qty:i.qty,reason:(refund?"Estorno":"Cancelamento")+" do pedido "+order.code,operator:operatorName(),createdAt:Date.now(),balanceAfter:d.stock})});
+    order.items.forEach(function(i){var d=drinkById(i.drinkId);if(d)d.stock+=i.qty;
+      var mov={id:uid("mov_"),drinkId:i.drinkId,drinkName:i.name,type:"entrada",qty:i.qty,reason:(refund?"Estorno":"Cancelamento")+" do pedido "+order.code,operator:operatorName(),createdAt:Date.now(),balanceAfter:d?d.stock:0};
+      movs.push(mov);state.movements.unshift(mov)});
     order.status=refund?"estornado":"cancelado";
   }else order.status="cancelado";
-  save();
+  return{already:false,movs:movs};
+}
+function cancelOrder(order,refund){
+  if(fsMode()){
+    var ref=fs.db.collection("pedidos").doc(order.token);
+    return fs.db.runTransaction(function(tx){
+      return tx.get(ref).then(function(snap){
+        var remote=remoteOrderOrLocal(snap,order);
+        if(remote.status==="cancelado"||remote.status==="estornado"){
+          var local0=orderByToken(order.token);if(local0)Object.assign(local0,remote);
+          return{already:true};
+        }
+        var reads=remote.status==="pago"?remote.items.map(function(i){return tx.get(fs.db.collection("bebidas").doc(String(i.drinkId)))}):[];
+        return Promise.all(reads).then(function(snaps){
+          var before=state.movements.length;
+          var r=applyCancel(remote,refund);
+          snaps.forEach(function(s,idx){
+            var novo=(s.exists?Number(s.data().stock||0):0)+remote.items[idx].qty;
+            tx.set(fs.db.collection("bebidas").doc(String(remote.items[idx].drinkId)),{stock:novo},{merge:true});
+            var d=drinkById(remote.items[idx].drinkId);if(d)d.stock=novo;
+            if(r.movs[idx]){r.movs[idx].balanceAfter=novo;tx.set(fs.db.collection("movimentacoes").doc(r.movs[idx].id),r.movs[idx])}
+          });
+          if(remote.status!=="pago"&&r.movs.length)state.movements.length=before;
+          remote.syncPending=false;
+          tx.set(ref,fsSerialize("orders",remote),{merge:true});
+          var local=orderByToken(order.token);if(local)Object.assign(local,remote);
+          return r;
+        });
+      });
+    }).then(function(r){save();return r}).catch(function(e){throw friendlyFsError(e)});
+  }
+  var r=applyCancel(order,refund);save();return Promise.resolve(r);
 }
 
 /* ---------- render geral ---------- */
@@ -1504,13 +1574,18 @@ function openCheckout(){
     +'<button class="btn primary big" onclick="submitCheckout()">'+icon("pix")+' Pagar com Pix</button>');
 }
 function submitCheckout(){
+  if(ui.busy)return;
   var name=$("co-name").value.trim();if(!name)return toast("Digite seu nome para continuar.","err");
+  var order;
   try{
-    var order=createOrder({items:cartItems(ui.cart),name:name,whatsapp:$("co-wa").value.trim(),cpf:$("co-cpf").value.trim(),table:$("co-table").value.trim(),payment:"pix",source:IS_CATALOG?"catalogo":"cliente"});
-    ui.cart={};saveCart();
+    order=createOrder({items:cartItems(ui.cart),name:name,whatsapp:$("co-wa").value.trim(),cpf:$("co-cpf").value.trim(),table:$("co-table").value.trim(),payment:"pix",source:IS_CATALOG?"catalogo":"cliente"});
+  }catch(e){toast(e.message,"err");return}
+  ui.busy=true;
+  writeOrderCloud(order).then(function(){
+    ui.busy=false;ui.cart={};saveCart();
     try{localStorage.setItem(LS_WALLET,order.token)}catch(e){}
     openPixScreen(order);
-  }catch(e){toast(e.message,"err")}
+  }).catch(function(e){ui.busy=false;toast(e.message,"err")});
 }
 function openPixScreen(order){
   var localDemo=!fsPublicMode();
@@ -1536,11 +1611,18 @@ function copyText(t){
   function fallback(){var ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");done()}catch(e){toast("Copie manualmente.","err")}ta.remove()}
 }
 function markPaid(token){
-  var o=orderByToken(token);if(!o)return;
-  if(o.status==="aguardando"){o.status="aguardando_conferencia";save();
-    if(fsPublicMode()&&!fsMode())fs.db.collection("pedidos").doc(token).update({status:"aguardando_conferencia",atualizadoEm:Date.now()}).catch(function(){});
-  }
-  openPixScreen(o);toast("Aviso enviado! Aguarde a conferência do caixa.","ok");
+  var o=orderByToken(token);if(!o||ui.busy)return;
+  if(o.status!=="aguardando"){openPixScreen(o);return}
+  o.status="aguardando_conferencia";save();
+  if(!(fsPublicMode()&&!fsMode())){openPixScreen(o);toast("Aviso enviado! Aguarde a conferência do caixa.","ok");return}
+  ui.busy=true;
+  var ref=fs.db.collection("pedidos").doc(token);
+  ref.update({status:"aguardando_conferencia",atualizadoEm:Date.now()})
+    .catch(function(){return ref.set(fsSerialize("orders",o))})
+    .then(function(){ui.busy=false;o.syncPending=false;openPixScreen(o);
+      toast("Aviso enviado! Aguarde a conferência do caixa.","ok")})
+    .catch(function(e){ui.busy=false;o.status="aguardando";save();openPixScreen(o);
+      toast("Não consegui avisar o caixa: "+fsErr(e)+". Confira a internet e toque em Já paguei de novo.","err")});
 }
 function simulateConfirm(token){
   var o=orderByToken(token);if(!o)return;
@@ -1552,7 +1634,7 @@ function refreshWallet(token){
       if(snap.exists){var remote=fsDeserialize("orders",snap.id,snap.data());var local=orderByToken(token);
         if(local)Object.assign(local,remote);else state.orders.unshift(remote);save();
         if(remote.status==="pago")openWallet(token);else openPixScreen(orderByToken(token));
-      }else toast("Pedido não encontrado.","err");
+      }else toast("Pedido ainda não apareceu no banco. Aguarde alguns segundos e toque em Atualizar de novo; se continuar, fale com o caixa.","err");
     }).catch(function(e){toast(fsErr(e),"err")});
   }else{var o=orderByToken(token);if(o&&o.status==="pago")openWallet(token);else if(o)openPixScreen(o)}
 }
@@ -1708,11 +1790,26 @@ function adminConfirm(token){
   .catch(function(e){ui.busy=false;toast(e.message,"err")});
 }
 function adminCancel(token,refund){
-  var o=orderByToken(token);if(!o)return;
+  var o=orderByToken(token);if(!o||ui.busy)return;
   if(!confirm((refund?"Estornar":"Cancelar")+" o pedido "+o.code+" de "+o.clientName+"?"+(refund?" O estoque volta e as fichas são desativadas.":"")))return;
-  cancelOrder(o,refund);render();toast("Pedido "+(refund?"estornado":"cancelado")+".","ok");
+  ui.busy=true;
+  cancelOrder(o,refund).then(function(r){ui.busy=false;render();
+    toast(r.already?"Pedido já estava cancelado/estornado.":"Pedido "+(refund?"estornado":"cancelado")+".","ok")})
+  .catch(function(e){ui.busy=false;render();toast(e.message,"err")});
 }
-function renewWallet(token){var o=orderByToken(token);if(!o)return;o.expiresAt=Date.now()+(Number(state.config.validityHours)||24)*3600*1000;save();render();toast("Validade renovada até "+fmtDate(o.expiresAt),"ok")}
+function renewWallet(token){
+  var o=orderByToken(token);if(!o||ui.busy)return;
+  var antes=o.expiresAt;
+  o.expiresAt=Date.now()+(Number(state.config.validityHours)||24)*3600*1000;save();render();
+  var done=function(){toast("Validade renovada até "+fmtDate(o.expiresAt),"ok")};
+  if(fsMode()){
+    ui.busy=true;
+    fs.db.collection("pedidos").doc(o.token).set({expiresAt:o.expiresAt,atualizadoEm:Date.now()},{merge:true})
+      .then(function(){ui.busy=false;done()})
+      .catch(function(e){ui.busy=false;o.expiresAt=antes;save();render();
+        toast("Não consegui renovar no banco: "+fsErr(e)+". Tente de novo.","err")});
+  }else done();
+}
 /* ---------- caixa ---------- */
 function viewCaixa(){
   var items=cartItems(ui.caixaQty),total=itemsTotal(items),count=items.reduce(function(a,i){return a+i.qty},0);
@@ -1728,7 +1825,7 @@ function viewCaixa(){
     +(ui.caixaPay==="dinheiro"?'<div class="field"><label>Valor recebido (para calcular o troco)</label><input id="cx-received" inputmode="decimal" placeholder="Ex.: 50,00" oninput="document.getElementById(\'cx-troco\').textContent=money(Math.max(0,parseMoney(this.value)-'+total+'))"></div><p style="font-size:18px">Troco: <b id="cx-troco">'+money(0)+'</b></p>':"")
     +(items.length?'<h3 style="margin-top:6px">Resumo da venda</h3>'+items.map(function(i){return itemLineHtml(i,{size:"sm",right:'<b style="font-size:18px">'+money(i.price*i.qty)+'</b>'})}).join(""):"")
     +'<div class="row" style="margin-top:12px"><b class="grow" style="font-size:26px">Total: '+money(total)+(count?' <span class="small muted">('+count+' ficha(s))</span>':"")+'</b></div>'
-    +'<div style="height:10px"></div><button class="btn '+(ui.caixaPay==="pix"?"primary":"ok")+' big" onclick="submitCaixa()" '+(items.length?"":"disabled")+'>'+icon(ui.caixaPay==="pix"?"qr":"check")+" "+(ui.caixaPay==="pix"?"Mostrar QR Pix para o cliente":"Confirmar venda")+'</button>'
+    +'<div style="height:10px"></div><button class="btn '+(ui.caixaPay==="pix"?"primary":"ok")+' big" onclick="submitCaixa()" '+((items.length&&!ui.caixaBusy)?"":"disabled")+'>'+icon(ui.caixaPay==="pix"?"qr":"check")+" "+(ui.caixaPay==="pix"?"Mostrar QR Pix para o cliente":"Confirmar venda")+'</button>'
     +(items.length?"":'<p class="small muted center">Toque em Adicionar numa bebida para começar a venda.</p>')
     +'</div>'
     +(count>0?'<div style="height:96px"></div><div id="cartbar"><button class="btn primary big" onclick="document.getElementById(\'cx-pay\').scrollIntoView({behavior:\'smooth\',block:\'start\'})">'+icon("recibo")+' Total '+money(total)+' • '+count+' ficha(s) — ir para pagamento</button></div>':"");
@@ -1748,22 +1845,48 @@ function drinkCardCaixa(d){
 function caixaChange(id,delta){var d=drinkById(id);if(!d)return;var q=clampInt((ui.caixaQty[id]||0)+delta,0,Math.min(999,d.stock));
   if(q<=0)delete ui.caixaQty[id];else ui.caixaQty[id]=q;render()}
 function submitCaixa(){
+  if(ui.caixaBusy)return;
   var name=$("cx-name").value.trim()||"Cliente do balcão";
-  try{
-    var order=createOrder({items:cartItems(ui.caixaQty),name:name,whatsapp:$("cx-wa").value.trim(),table:$("cx-table").value.trim(),payment:ui.caixaPay,source:"caixa",operator:operatorName()});
-    ui.caixaQty={};ui.caixaForm={};
-    if(ui.caixaPay==="pix"){openModal(modalHead("Pix na tela — mostre ao cliente")
-      +'<div class="qrbox"><div data-qr="'+esc(order.pixPayload)+'" data-size="250"></div><b style="font-size:26px">'+money(order.total)+'</b><div class="small">'+esc(order.clientName)+" · pedido "+esc(order.code)+'</div></div>'
-      +'<div class="field" style="margin-top:12px"><label>Copia e cola</label><textarea rows="3" readonly id="cx-pixcopy">'+esc(order.pixPayload)+'</textarea></div>'
-      +'<button class="btn" style="width:100%" onclick="copyText(document.getElementById(\'cx-pixcopy\').value)">'+icon("copiar")+' Copiar código Pix</button><div style="height:10px"></div>'
-      +'<button class="btn ok big" onclick="caixaConfirmPix(\''+order.token+'\')"">'+icon("check")+' Pagamento recebido — liberar fichas</button>');
-    }else{
-      confirmOrder(order).then(function(){afterCaixaSale(order)}).catch(function(e){toast(e.message,"err")});
+  var items=cartItems(ui.caixaQty);
+  if(!items.length)return toast("Toque em Adicionar numa bebida para começar a venda.","err");
+  var sig=JSON.stringify({items:items.map(function(i){return[i.drinkId,i.qty]}),pay:ui.caixaPay,name:name,
+    wa:$("cx-wa").value.trim(),table:$("cx-table").value.trim()});
+  var order=null;
+  if(ui.caixaRetry&&ui.caixaRetry.sig===sig)order=orderByToken(ui.caixaRetry.token);
+  if(!order){
+    try{
+      order=createOrder({items:items,name:name,whatsapp:$("cx-wa").value.trim(),table:$("cx-table").value.trim(),payment:ui.caixaPay,source:"caixa",operator:operatorName()});
+    }catch(e){toast(e.message,"err");return}
+    ui.caixaRetry={token:order.token,sig:sig};
+  }
+  ui.caixaBusy=true;render();
+  /* 1) grava o pedido na nuvem e aguarda; 2) só então confirma.
+     Se gravar falhar, carrinho e pedido ficam para tentar de novo
+     (mesmo pedido, sem duplicar). */
+  writeOrderCloud(order).then(function(){
+    if(ui.caixaPay==="pix"){
+      ui.caixaBusy=false;ui.caixaQty={};ui.caixaForm={};ui.caixaRetry=null;render();
+      openModal(modalHead("Pix na tela — mostre ao cliente")
+        +'<div class="qrbox"><div data-qr="'+esc(order.pixPayload)+'" data-size="250"></div><b style="font-size:26px">'+money(order.total)+'</b><div class="small">'+esc(order.clientName)+" · pedido "+esc(order.code)+'</div></div>'
+        +'<div class="field" style="margin-top:12px"><label>Copia e cola</label><textarea rows="3" readonly id="cx-pixcopy">'+esc(order.pixPayload)+'</textarea></div>'
+        +'<button class="btn" style="width:100%" onclick="copyText(document.getElementById(\'cx-pixcopy\').value)">'+icon("copiar")+' Copiar código Pix</button><div style="height:10px"></div>'
+        +'<button class="btn ok big" onclick="caixaConfirmPix(\''+order.token+'\')">'+icon("check")+' Pagamento recebido — liberar fichas</button>');
+      return null;
     }
-  }catch(e){toast(e.message,"err")}
+    return confirmOrder(order).then(function(){
+      ui.caixaBusy=false;ui.caixaQty={};ui.caixaForm={};ui.caixaRetry=null;
+      afterCaixaSale(order);
+    });
+  }).catch(function(e){
+    ui.caixaBusy=false;render();toast(e.message,"err");
+  });
 }
-function caixaConfirmPix(token){var o=orderByToken(token);if(!o)return;
-  confirmOrder(o).then(function(){afterCaixaSale(o)}).catch(function(e){toast(e.message,"err")})}
+function caixaConfirmPix(token){
+  var o=orderByToken(token);if(!o||ui.caixaBusy)return;
+  ui.caixaBusy=true;
+  confirmOrder(o).then(function(){ui.caixaBusy=false;afterCaixaSale(o)})
+  .catch(function(e){ui.caixaBusy=false;toast(e.message,"err")});
+}
 function afterCaixaSale(order){
   render();
   openModal(modalHead("Fichas liberadas")+walletHtml(order)
@@ -2864,7 +2987,7 @@ function init(){
 }
 if(typeof module!=="undefined"&&module.exports){
   module.exports={pixPayload:pixPayload,pixValid:pixValid,crc16:crc16,seedState:seedState,
-    cartItems:cartItems,itemsTotal:itemsTotal,createOrder:createOrder,applyConfirm:applyConfirm,
+    cartItems:cartItems,itemsTotal:itemsTotal,createOrder:createOrder,applyConfirm:applyConfirm,confirmOrder:confirmOrder,cancelOrder:cancelOrder,writeOrderCloud:writeOrderCloud,redeemOrder:redeemOrder,fastReleaseOrder:fastReleaseOrder,pushAllFs:pushAllFs,submitCaixa:submitCaixa,
     applyRedeem:applyRedeem,orderBalance:orderBalance,FIRESTORE_RULES:FIRESTORE_RULES,
     needsPrep:needsPrep,catNeedsPrep:catNeedsPrep,itemNeedsPrep:itemNeedsPrep,pickFastItem:pickFastItem,
     applyQueuePrep:applyQueuePrep,applyDeliverPrep:applyDeliverPrep,applyRemovePrep:applyRemovePrep,
