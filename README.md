@@ -1,4 +1,4 @@
-# VIP Fichas 1.12
+# VIP Fichas 1.13
 
 Sistema de venda de fichas virtuais de cerveja e outras bebidas para bar
 com bastante movimento. O cliente entra no catálogo, coloca as fichas no
@@ -13,7 +13,7 @@ baixar o saldo (retirada parcial permitida).
 | `index.html` | Sistema completo (Painel, Catálogo, Caixa, Barman, Bebidas, Categorias, Estoque, Clientes, Pedidos/Carteiras, Resgates, Relatórios, Usuários, Configurações). Pronto para GitHub Pages. |
 | `catalogo.html` | Catálogo público do cliente (mesma base, modo cliente: sem Admin/Barman). Publicado em https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html (sistema em https://bilheteriavipingressos-create.github.io/vip-fichas/) |
 | `firestore.rules` | Regras de segurança do Firestore (também copiáveis em Configurações → Banco de dados Firestore). |
-| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.12 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
+| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.13 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
 
 ## Como funciona
 
@@ -69,6 +69,28 @@ baixar o saldo (retirada parcial permitida).
   Painel, no histórico do cliente, no estoque e nas movimentações, e
   nos relatórios por bebida. Bebida sem foto continua com o ícone SVG,
   e item já retirado mostra a foto esmaecida com o selo Retirado.
+
+- **Cadastro de usuários consistente (1.13):** criar usuário em
+  **Usuários → Novo usuário** cria o login (Firebase Authentication) e o
+  perfil (coleção `usuarios`) juntos, sem derrubar a sessão do
+  administrador e sem precisar criar nada no console: a pessoa já entra
+  com o e-mail/senha cadastrados, em qualquer aparelho. Se uma metade
+  falhar, a outra é desfeita. E-mail é normalizado (sem espaços, em
+  minúsculas) e duplicado é barrado com mensagem clara. Editar
+  nome/cargo/permissões/ativo salva na nuvem e vale no próximo login
+  (e na hora, se for o próprio usuário); o e-mail de login não muda
+  pela tela (crie outro usuário e desative o antigo) e a senha de
+  outro usuário só muda pelo link de recuperação enviado ao e-mail
+  dele — a própria senha pode ser trocada na edição do próprio
+  cadastro. Usuário desativado ou excluído não entra mais; ninguém
+  desativa, rebaixa ou exclui a si mesmo nem o último administrador
+  ativo. Login com conta sem perfil, perfil sem cargo/permissões ou
+  e-mail com maiúsculas é normalizado ou barrado com mensagem simples,
+  sem menu vazio. **Importante:** as regras do Firestore mudaram nesta
+  versão (o administrador passou a poder criar o perfil de outro
+  operador) — publique as regras novas no console (Configurações →
+  Banco de dados → Copiar regras de segurança → Firestore Database →
+  Regras → Publicar) para o cadastro de usuários funcionar na nuvem.
 
 - **Cliente:** categorias, busca, cards com foto/ícone, preço e selo
   ESGOTADO, carrinho, checkout (nome, WhatsApp, mesa, CPF opcional),

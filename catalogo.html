@@ -15,7 +15,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <style>
-/* VIP Fichas 1.12 — acesso rápido no rodapé do celular e foto da
+/* VIP Fichas 1.13 — acesso rápido no rodapé do celular e foto da
    bebida (da base de dados) em pedidos, saídas e demais listas.
    Acessibilidade da 1.11 mantida: toque grande (48px+), texto
    legivel, contraste forte nos dois temas, foco visivel e hierarquia
@@ -280,7 +280,7 @@ img.thumb{border:1px solid var(--line)}
    abrem ligados a ele. Se banco/Auth/regras ainda não estiverem
    prontos no console, o sistema orienta os passos e mantém o modo
    local de teste acessível, sem prender o operador fora. */
-var VIP_VERSION="1.12";
+var VIP_VERSION="1.13";
 var DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyByYvO4Zuao_GTEPoAWpWZE83Ji1FQPDEA",authDomain:"vipfichas-990f4.firebaseapp.com",projectId:"vipfichas-990f4",storageBucket:"vipfichas-990f4.firebasestorage.app",messagingSenderId:"551415446693",appId:"1:551415446693:web:5a001557b6a9426122a14c"};
 var DEFAULT_FIREBASE_CONFIG_TEXT=JSON.stringify(DEFAULT_FIREBASE_CONFIG,null,2);
 var DEFAULT_CATALOG_URL="https://bilheteriavipingressos-create.github.io/vip-fichas/index.html";
@@ -289,6 +289,98 @@ var IS_CATALOG=!!(typeof window!=="undefined"&&window.VIP_CATALOGO);
 var MODULES=[["painel","Painel"],["caixa","Caixa"],["barman","Barman"],["pedidos","Pedidos"],["cliente","Catálogo"],["bebidas","Bebidas"],["categorias","Categorias"],["estoque","Estoque"],["clientes","Clientes"],["resgates","Resgates"],["relatorios","Relatórios"],["usuarios","Usuários"],["configuracoes","Configurações"]];
 var NAV_GROUPS={painel:"Dia a dia",caixa:"Dia a dia",barman:"Dia a dia",pedidos:"Dia a dia",cliente:"Dia a dia",bebidas:"Cadastros",categorias:"Cadastros",estoque:"Cadastros",clientes:"Cadastros",resgates:"Gestão",relatorios:"Gestão",usuarios:"Gestão",configuracoes:"Gestão"};
 var ROLE_PERMS={"Administrador":MODULES.map(function(m){return m[0]}),"Caixa":["painel","cliente","caixa","bebidas","estoque","clientes","pedidos","resgates","relatorios"],"Barman":["barman","pedidos","resgates"]};
+/* ---------- usuários: normalização (1.13) ----------
+   Uma única forma para o usuário em todo o sistema, venha ele do
+   Firestore (nome/cargo/ativo/permissoes), do modo local
+   (name/role/active/perms) ou de cadastro antigo/incompleto. */
+function normEmail(e){return String(e||"").trim().toLowerCase()}
+function validEmail(e){return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normEmail(e))}
+function normalizeUser(u,id){
+  u=Object.assign({},u||{});
+  var role=u.role||u.cargo||"Barman";
+  if(!ROLE_PERMS[role])role="Barman";
+  var perms=null;
+  if(Array.isArray(u.perms))perms=u.perms.slice();
+  else if(u.permissoes&&typeof u.permissoes==="object")perms=Object.keys(u.permissoes).filter(function(k){return u.permissoes[k]});
+  var valid=MODULES.map(function(m){return m[0]});
+  perms=(perms||[]).filter(function(x,i,a){return valid.indexOf(x)>=0&&a.indexOf(x)===i});
+  if(role==="Administrador")perms=ROLE_PERMS["Administrador"].slice();
+  else if(!perms.length)perms=ROLE_PERMS[role].slice();
+  var email=normEmail(u.email);
+  var out={id:String(u.id||id||u.uid||""),uid:u.uid||(id&&String(id).indexOf("usr_")!==0?String(id):""),
+    name:String(u.name||u.nome||(email?email.split("@")[0]:"Usuário")).trim()||"Usuário",
+    email:email,whatsapp:u.whatsapp||"",role:role,perms:perms,
+    active:(u.active!==undefined?u.active:u.ativo)!==false,
+    createdAt:u.createdAt||0};
+  if(u.salt)out.salt=u.salt;
+  if(u.passHash)out.passHash=u.passHash;
+  if(out.uid)out.id=out.uid;
+  return out;
+}
+function normalizeUsers(list){
+  var byKey={},order=[];
+  (list||[]).forEach(function(raw){
+    var u=normalizeUser(raw,raw&&(raw.uid||raw.id));
+    var key=u.uid?("uid:"+u.uid):(u.email?("email:"+u.email):("id:"+u.id));
+    var prev=byKey[key];
+    if(!prev){byKey[key]=u;order.push(key);return}
+    /* duplicado: fica o que tem login na nuvem; depois o ativo/admin */
+    var score=function(x){return (x.uid?4:0)+(x.active?2:0)+(x.role==="Administrador"?1:0)};
+    if(score(u)>score(prev))byKey[key]=u;
+  });
+  /* mesmo e-mail com ids diferentes também é duplicidade */
+  var seen={},out=[];
+  order.forEach(function(k){var u=byKey[k];
+    if(u.email&&seen[u.email]){var prev=seen[u.email];
+      var score=function(x){return (x.uid?4:0)+(x.active?2:0)+(x.role==="Administrador"?1:0)};
+      if(score(u)>score(prev))out[out.indexOf(prev)]=u,seen[u.email]=u;
+      return}
+    if(u.email)seen[u.email]=u;out.push(u)});
+  var rank={"Administrador":0,"Caixa":1,"Barman":2};
+  return out.sort(function(a,b){return (rank[a.role]-rank[b.role])||String(a.name).localeCompare(String(b.name),"pt-BR")||String(a.email).localeCompare(String(b.email))});
+}
+function userDocData(u){
+  var n=normalizeUser(u,u&&u.uid),permissoes={};
+  n.perms.forEach(function(x){permissoes[x]=true});
+  return{id:n.id,uid:n.uid,nome:n.name,name:n.name,email:n.email,whatsapp:n.whatsapp||"",
+    cargo:n.role,role:n.role,ativo:n.active,active:n.active,permissoes:permissoes,
+    perms:n.perms.slice(),createdAt:n.createdAt||Date.now(),atualizadoEm:Date.now()};
+}
+function activeAdmins(list){return normalizeUsers(list).filter(function(u){return u.role==="Administrador"&&u.active})}
+function validateUserChange(data,existing,selfKey){
+  /* data: {name,email,role,perms,active,pass,isNew}; existing: lista atual.
+     Retorna mensagem de erro simples ou "" se estiver tudo certo. */
+  if(!String(data.name||"").trim())return "Digite o nome do usuário.";
+  if(!validEmail(data.email))return "Digite um e-mail válido, por exemplo nome@empresa.com.";
+  if(!ROLE_PERMS[data.role])return "Escolha um cargo válido: Administrador, Caixa ou Barman.";
+  if(data.isNew&&String(data.pass||"").length<6)return "Senha com no mínimo 6 caracteres.";
+  if(data.pass&&String(data.pass).length<6)return "Senha com no mínimo 6 caracteres.";
+  var email=normEmail(data.email),list=normalizeUsers(existing);
+  if(list.some(function(x){return x.email===email&&(x.uid||x.id)!==selfKey&&x.id!==selfKey}))
+    return "Já existe usuário com este e-mail. Edite o cadastro dele em vez de criar outro.";
+  var perms=data.role==="Administrador"?ROLE_PERMS["Administrador"]:(data.perms||[]);
+  if(!perms.length)return "Marque pelo menos um módulo de permissão para este usuário.";
+  return "";
+}
+function userProtectionError(target,changes,list,meKey){
+  /* Impede travar o sistema: ninguém desativa/rebaixa a si mesmo nem
+     o último administrador ativo. changes pode ser null (excluir). */
+  var users=normalizeUsers(list),t=normalizeUser(target,target&&(target.uid||target.id));
+  var tKey=t.uid||t.id;
+  var admins=activeAdmins(users);
+  var isLastAdmin=t.role==="Administrador"&&t.active&&admins.length<=1;
+  if(!changes){
+    if(meKey&&tKey===meKey)return "Você não pode excluir o seu próprio usuário enquanto está logado.";
+    if(isLastAdmin)return "Este é o último administrador ativo. Crie outro administrador antes de excluir.";
+    return "";
+  }
+  if(meKey&&tKey===meKey&&(changes.active===false||changes.role!=="Administrador"&&t.role==="Administrador"))
+    return "Você não pode desativar nem rebaixar o seu próprio usuário enquanto está logado.";
+  if(isLastAdmin&&(changes.active===false||changes.role!=="Administrador"))
+    return "Este é o último administrador ativo. Crie outro administrador antes de desativar ou trocar o cargo dele.";
+  return "";
+}
+
 function svgIcon(p,cls){return '<svg class="'+(cls||"ic")+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+p+'</svg>'}
 var NAV_ICONS={painel:svgIcon('<path d="M5 20v-6"/><path d="M12 20V5"/><path d="M19 20v-9"/><path d="M3 20h18"/>'),cliente:svgIcon('<path d="M5 5h11v15H5z"/><path d="M16 9h2a3 3 0 0 1 0 6h-2"/><path d="M8.5 9v7"/><path d="M12.5 9v7"/>'),caixa:svgIcon('<path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6"/><path d="M9 12h6"/>'),barman:svgIcon('<path d="M4 5h16l-8 8z"/><path d="M12 13v7"/><path d="M8 20h8"/><path d="M15.5 5L18 2.5"/>'),bebidas:svgIcon('<path d="M6 3h12l-1.5 18h-9z"/><path d="M6.7 9h10.6"/>'),categorias:svgIcon('<path d="M12.6 2.6L21.4 11.4a2 2 0 0 1 0 2.8l-7.2 7.2a2 2 0 0 1-2.8 0L2.6 12.6A2 2 0 0 1 2 11.2V4a2 2 0 0 1 2-2h7.2a2 2 0 0 1 1.4.6z"/><circle cx="7" cy="7" r="1.4"/>'),estoque:svgIcon('<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/>'),clientes:svgIcon('<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6"/><path d="M18.4 15.3c1.7.7 2.6 2.2 2.6 4.7"/>'),pedidos:svgIcon('<path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 0 5v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2.5 2.5 0 0 0 0-5z"/><path d="M13 5v2"/><path d="M13 11v2"/><path d="M13 17v2"/>'),resgates:svgIcon('<circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>'),relatorios:svgIcon('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'),usuarios:svgIcon('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3"/>'),configuracoes:svgIcon('<path d="M4 7h9"/><path d="M19 7h1"/><circle cx="16" cy="7" r="2"/><path d="M4 17h3"/><path d="M13 17h7"/><circle cx="10" cy="17" r="2"/>')};
 var UI_ICONS={sol:svgIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),lua:svgIcon('<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>'),sair:svgIcon('<path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>'),menu:svgIcon('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>')};
@@ -516,7 +608,7 @@ function migrateConfig(cfg){
   if(!cfg.catalogUrl||cfg.catalogUrl.indexOf("protecheletricabv.github.io/vip-fichas")>=0)cfg.catalogUrl=DEFAULT_CATALOG_URL;
   return cfg;
 }
-function loadState(){try{var raw=localStorage.getItem(LS_KEY);if(raw){var s=JSON.parse(raw);if(s&&s.config){state=Object.assign(seedState(),s);state.config=migrateConfig(Object.assign(seedState().config,s.config))}}}catch(e){}}
+function loadState(){try{var raw=localStorage.getItem(LS_KEY);if(raw){var s=JSON.parse(raw);if(s&&s.config){state=Object.assign(seedState(),s);state.config=migrateConfig(Object.assign(seedState().config,s.config));state.users=normalizeUsers(state.users)}}}catch(e){}}
 function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){toast("Armazenamento cheio: foto muito grande?","err")} scheduleFsPush()}
 function drinkById(id){return state.drinks.find(function(d){return d.id===id})}
 function catById(id){return state.categories.find(function(c){return c.id===id})}
@@ -562,11 +654,11 @@ var FIRESTORE_RULES=[
 "    function isOp() {",
 "      return signedIn()",
 "        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))",
-"        && profile().ativo == true;",
+"        && profile().get('ativo', true) == true;",
 "    }",
-"    function isAdmin() { return isOp() && profile().cargo == 'Administrador'; }",
+"    function isAdmin() { return isOp() && profile().get('cargo', '') == 'Administrador'; }",
 "    function can(mod) {",
-"      return isAdmin() || (isOp() && profile().permissoes[mod] == true);",
+"      return isAdmin() || (isOp() && profile().get('permissoes', {}).get(mod, false) == true);",
 "    }",
 "    // Catálogo público (sem custo e sem estoque exato)",
 "    match /catalogoPublico/{doc} {",
@@ -587,12 +679,14 @@ var FIRESTORE_RULES=[
 "    match /usuarios/{uid} {",
 "      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());",
 "      allow list: if isAdmin();",
-"      allow create: if signedIn() && request.auth.uid == uid && (",
-"        isAdmin()",
-"        || (!exists(/databases/$(database)/documents/configuracoes/bootstrap)",
-"            && request.resource.data.cargo == 'Administrador')",
-"      );",
-"      allow update, delete: if isAdmin();",
+"      // Administrador cria o perfil de um operador novo (uid dele);",
+"      // o primeiro administrador cria o próprio, só sem bootstrap.",
+"      allow create: if isAdmin()",
+"        || (signedIn() && request.auth.uid == uid",
+"            && !exists(/databases/$(database)/documents/configuracoes/bootstrap)",
+"            && request.resource.data.cargo == 'Administrador');",
+"      allow update: if isAdmin();",
+"      allow delete: if isAdmin() && request.auth.uid != uid;",
 "    }",
 "    match /categorias/{doc} {",
 "      allow read: if isOp();",
@@ -664,13 +758,35 @@ function initFirebase(){
     return true;
   }catch(e){fs.error=String(e&&e.message||e);return false}
 }
+function fsProfileBlock(msg){
+  fs.profile=null;fs.error=msg;stopFsListeners();
+  toast(msg,"err");
+  if(fs.auth)fs.auth.signOut().catch(function(){});
+  render();
+}
 function loadFsProfile(){
   if(!fs.db||!fs.user)return;
-  fs.db.collection("usuarios").doc(fs.user.uid).get().then(function(snap){
-    if(snap.exists){fs.profile=Object.assign({id:fs.user.uid,uid:fs.user.uid},snap.data());startFsListeners()}
-    else fs.profile=null;
-    render();
-  }).catch(function(e){fs.error=fsErr(e);render()});
+  var uidAtual=fs.user.uid;
+  fs.db.collection("usuarios").doc(uidAtual).get().then(function(snap){
+    if(!fs.user||fs.user.uid!==uidAtual)return;
+    if(!snap.exists){
+      fsProfileBlock("Seu login existe, mas ainda não tem perfil de operador. Peça ao administrador para cadastrar este e-mail em Usuários.");
+      return;
+    }
+    var profile=normalizeUser(snap.data(),uidAtual);profile.uid=uidAtual;profile.id=uidAtual;
+    if(!profile.active){
+      fsProfileBlock("Usuário desativado. Fale com o administrador do bar.");
+      return;
+    }
+    fs.profile=profile;fs.error="";
+    var me=state.users.find(function(u){return u.uid===uidAtual});
+    if(me)Object.assign(me,profile);else state.users=normalizeUsers(state.users.concat([profile]));
+    startFsListeners();render();
+  }).catch(function(e){
+    if(/permission|insufficient/i.test(String(e&&e.code||"")+" "+String(e&&e.message||"")))
+      fsProfileBlock("Sem permissão para ler seu perfil. Peça ao administrador para conferir seu cadastro em Usuários e as regras do Firestore.");
+    else{fs.error=fsErr(e);render()}
+  });
 }
 function fsErr(e){
   var code=String(e&&e.code||""),m=String(e&&e.message||e||""),all=(code+" "+m);
@@ -681,7 +797,12 @@ function fsErr(e){
   if(/permission|insufficient/i.test(all))return "permissão negada — confira se as regras de segurança foram publicadas no Firestore (Firestore Database → Regras → Publicar)";
   if(/network|unavailable|offline/i.test(all))return "sem conexão com o Firebase — confira a internet e tente de novo";
   if(/email-already-in-use/i.test(all))return "este e-mail já tem conta no Firebase; confira a senha e entre";
-  if(/wrong-password|invalid-credential|user-not-found/i.test(all))return "e-mail ou senha não conferem no Firebase";
+  if(/wrong-password|invalid-credential|user-not-found/i.test(all))return "e-mail ou senha não conferem";
+  if(/weak-password/i.test(all))return "senha fraca: use pelo menos 6 caracteres";
+  if(/invalid-email/i.test(all))return "e-mail inválido — confira o endereço digitado";
+  if(/too-many-requests/i.test(all))return "muitas tentativas — aguarde um pouco e tente de novo";
+  if(/requires-recent-login/i.test(all))return "por segurança, saia e entre de novo para fazer esta alteração";
+  if(/user-disabled/i.test(all))return "usuário desativado. Fale com o administrador do bar";
   return m||code||"erro desconhecido";
 }
 function firestoreGuideHtml(){
@@ -711,14 +832,14 @@ var FS_COLS={categories:"categorias",drinks:"bebidas",clients:"clientes",orders:
 function fsDocId(col,item){return col==="orders"?(item.token||item.id):String(item.id)}
 function fsSerialize(col,item){
   var o=JSON.parse(JSON.stringify(item));delete o.passHash;delete o.salt;
-  if(col==="users"){o.nome=o.name;o.cargo=o.role;o.ativo=o.active!==false;o.permissoes={};(o.perms||[]).forEach(function(p){o.permissoes[p]=true})}
+  if(col==="users")return userDocData(o);
   if(col==="orders"){o.itens=o.items;o.atualizadoEm=Date.now()}
   if(col==="clients"){o.nome=o.name}
   return o;
 }
 function fsDeserialize(col,id,data){
   var o=Object.assign({},data);o.id=o.id||id;
-  if(col==="users"){o.name=o.nome||o.name||"";o.role=o.cargo||o.role||"Barman";o.active=o.ativo!==false;o.perms=o.permissoes?Object.keys(o.permissoes).filter(function(k){return o.permissoes[k]}):(o.perms||[]);o.uid=id}
+  if(col==="users")return normalizeUser(Object.assign({},data,{uid:id}),id);
   if(col==="orders"){o.items=o.itens||o.items||[];o.token=o.token||id}
   if(col==="clients"){o.name=o.nome||o.name||""}
   return o;
@@ -727,11 +848,23 @@ function startFsListeners(){
   if(!fsMode())return;stopFsListeners();
   Object.keys(FS_COLS).forEach(function(key){
     var col=FS_COLS[key];
+    /* A lista de usuários só pode ser lida pelo administrador (regras).
+       Para Caixa/Barman, assinar a coleção inteira só gerava erro de
+       permissão e lista velha: eles ficam só com o próprio perfil. */
+    if(key==="users"&&fs.profile.role!=="Administrador"){state.users=[fs.profile];return}
     var un=fs.db.collection(col).onSnapshot(function(snap){
       var arr=[];snap.forEach(function(d){arr.push(fsDeserialize(key,d.id,d.data()))});
-      if(key==="users"){var meDoc=arr.find(function(u){return u.uid===fs.user.uid});if(meDoc)fs.profile=meDoc}
+      if(key==="users"){
+        arr=normalizeUsers(arr);
+        var meDoc=arr.find(function(u){return u.uid===fs.user.uid});
+        if(!meDoc){fsProfileBlock("Seu cadastro de operador foi removido. Fale com o administrador do bar.");return}
+        if(!meDoc.active){fsProfileBlock("Usuário desativado. Fale com o administrador do bar.");return}
+        fs.profile=meDoc;state.users=arr;
+        try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){}
+        render();return;
+      }
       if(arr.length||key==="orders"){state[key]=arr;try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){} render()}
-    },function(e){fs.error=fsErr(e);render()});
+    },function(e){if(key!=="users"){fs.error=fsErr(e);render()}});
     fs.listeners.push(un);
   });
   var un2=fs.db.collection("configuracoes").doc("sistema").onSnapshot(function(snap){
@@ -745,14 +878,23 @@ function scheduleFsPush(){
 function pushAllFs(){
   if(!fsMode())return Promise.resolve();
   var batch=fs.db.batch(),n=0;
+  var souAdmin=fs.profile&&fs.profile.role==="Administrador";
   Object.keys(FS_COLS).forEach(function(key){
+    /* Sem permissão, um documento negado derruba o lote inteiro:
+       usuários só o administrador envia; categorias, só quem pode. */
+    if(key==="users"&&!souAdmin)return;
+    if(key==="categories"&&!can("categorias"))return;
+    if(key==="clients"&&!can("clientes"))return;
     (state[key]||[]).forEach(function(item){
       if(key==="users"&&!item.uid)return;
       batch.set(fs.db.collection(FS_COLS[key]).doc(fsDocId(key,item)),fsSerialize(key,item),{merge:true});n++;
     });
   });
-  var cfg=Object.assign({},state.config);delete cfg.firebaseConfig;
-  batch.set(fs.db.collection("configuracoes").doc("sistema"),cfg,{merge:true});
+  if(can("configuracoes")){
+    var cfg=Object.assign({},state.config);delete cfg.firebaseConfig;
+    batch.set(fs.db.collection("configuracoes").doc("sistema"),cfg,{merge:true});
+  }
+  if(!(can("bebidas")||can("configuracoes")))return batch.commit().catch(function(e){fs.error=fsErr(e);toast("Firestore: "+fs.error,"err")});
   // catálogo público sem custo/estoque exato
   state.drinks.forEach(function(d){
     var cat=catById(d.categoryId);
@@ -787,10 +929,24 @@ try{ui.fastMode=localStorage.getItem("vipfichas_fast")==="1";ui.sidebarMini=loca
 try{ui.cart=JSON.parse(localStorage.getItem(LS_CART)||"{}")}catch(e){ui.cart={}}
 function saveCart(){try{localStorage.setItem(LS_CART,JSON.stringify(ui.cart))}catch(e){}}
 function sessionUser(){
-  if(fsMode()){var u=state.users.find(function(x){return x.uid===fs.user.uid});return u||fs.profile}
-  try{var id=localStorage.getItem(LS_SESSION);return state.users.find(function(u){return u.id===id&&u.active!==false})||null}catch(e){return null}
+  if(fsMode()){
+    var u=state.users.find(function(x){return x.uid===fs.user.uid})||fs.profile;
+    u=normalizeUser(u,fs.user.uid);u.uid=fs.user.uid;u.id=fs.user.uid;
+    return u.active?u:null;
+  }
+  try{var id=localStorage.getItem(LS_SESSION);
+    var local=state.users.find(function(x){return x.id===id});
+    if(!local)return null;
+    local=normalizeUser(local,local.id);
+    return local.active?local:null;
+  }catch(e){return null}
 }
-function can(mod){var u=sessionUser();if(!u)return false;if(u.role==="Administrador")return true;return (u.perms||ROLE_PERMS[u.role]||[]).indexOf(mod)>=0}
+function can(mod){
+  var u=sessionUser();if(!u||!u.active)return false;
+  if(u.role==="Administrador")return true;
+  var perms=(u.perms&&u.perms.length)?u.perms:(ROLE_PERMS[u.role]||[]);
+  return perms.indexOf(mod)>=0;
+}
 function operatorName(){var u=sessionUser();return u?u.name:"Cliente"}
 /* ---------- núcleo de pedidos (testável) ---------- */
 function cartItems(cart){
@@ -1226,18 +1382,29 @@ async function createFirstAdmin(){
   state.users.push(user);localStorage.setItem(LS_SESSION,user.id);save();ui.view="painel";render();toast("Bem-vindo, "+name+"!","ok");
 }
 async function doLogin(){
-  var email=$("login-email").value.trim().toLowerCase(),pass=$("login-pass").value;
+  var email=normEmail($("login-email").value),pass=$("login-pass").value;
   if(!email||!pass)return toast("Digite usuário e senha.","err");
-  if(fsConfigured()&&state.config.firebaseAtivo&&initFirebase()){
+  if(!validEmail(email))return toast("Digite um e-mail válido no campo Usuário.","err");
+  if(fsConfigured()&&state.config.firebaseAtivo){
+    if(!initFirebase())return toast("Sem conexão para entrar — confira a internet e tente de novo.","err");
     try{await fs.auth.signInWithEmailAndPassword(email,pass);toast("Entrando…");return}
-    catch(e){if(state.users.length===0){return toast("Login recusado: "+fsErr(e),"err")}
-      /* cai para login local se houver usuário local */ }
+    catch(e){
+      /* Com a nuvem ligada, senha errada/desativado NÃO cai para o
+         login local antigo: era assim que usuário desativado ou com
+         senha trocada continuava entrando com a senha velha. */
+      return toast("Login recusado: "+fsErr(e),"err");
+    }
   }
-  var u=state.users.find(function(x){return x.email===email&&x.active!==false});
-  if(!u)return toast("Usuário não encontrado ou inativo.","err");
-  var hash=await sha256((u.salt||"")+pass);
-  if(hash!==u.passHash)return toast("Senha incorreta.","err");
-  localStorage.setItem(LS_SESSION,u.id);ui.view=can("painel")?"painel":(MODULES.find(function(m){return can(m[0])})||["cliente"])[0];render();
+  var u=normalizeUsers(state.users).find(function(x){return x.email===email});
+  if(!u)return toast("Usuário não encontrado. Confira o e-mail.","err");
+  if(!u.active)return toast("Usuário desativado. Fale com o administrador do bar.","err");
+  var raw=state.users.find(function(x){return normEmail(x.email)===email});
+  var hash=await sha256(((raw&&raw.salt)||"")+pass);
+  if(!raw||hash!==raw.passHash)return toast("Senha incorreta.","err");
+  localStorage.setItem(LS_SESSION,raw.id);
+  var me=sessionUser();
+  ui.view=me&&can("painel")?"painel":((MODULES.find(function(m){return can(m[0])})||["cliente"])[0]);
+  render();
 }
 async function recoverPassword(){
   var email=($("login-email")||{}).value?$("login-email").value.trim().toLowerCase():"";
@@ -1253,7 +1420,7 @@ async function recoverPassword(){
     toast("Não foi possível enviar agora — tente de novo em instantes.","err");
   }
 }
-function logout(){stopScanner();localStorage.removeItem(LS_SESSION);if(fs.auth)fs.auth.signOut().catch(function(){});fs.profile=null;render()}
+function logout(){stopScanner();localStorage.removeItem(LS_SESSION);stopFsListeners();fs.profile=null;fs.user=null;if(fs.auth)fs.auth.signOut().catch(function(){});render()}
 async function activateFirestore(){
   var email=($("login-email")||{}).value?$("login-email").value.trim().toLowerCase():"";
   var pass=($("login-pass")||{}).value||"";
@@ -2352,61 +2519,213 @@ function printCoupon(token){
 }
 
 /* ---------- usuários ---------- */
+function cloudIntended(){return !!(state.config.firebaseAtivo&&fsConfigured())}
 function viewUsuarios(){
+  var me=sessionUser(),meKey=me?(me.uid||me.id):"";
+  var users=normalizeUsers(state.users);
   return '<div class="toolbar"><h2 class="grow">'+icon("cadeado")+' Usuários e permissões</h2><button class="btn primary" onclick="editUser(null)">'+icon("mais")+' Novo usuário</button></div>'
     +'<p class="muted small">Cargos: <b>Administrador</b> faz tudo · <b>Caixa</b> vende e confere Pix · <b>Barman</b> libera bebidas no balcão. As permissões por módulo podem ser ajustadas em cada usuário.'
-    +(fsMode()?' Com o Firestore ligado, crie também o login em Firebase Authentication com o mesmo e-mail; o perfil aqui manda nas permissões.':"")+'</p>'
+    +(fsMode()?' Ao criar aqui, o login e o perfil são criados juntos na nuvem — a pessoa já entra com o e-mail e a senha cadastrados, em qualquer aparelho.':"")+'</p>'
     +'<div class="card"><div class="tablewrap"><table><tr><th>Usuário</th><th>Cargo</th><th>Módulos</th><th>Status</th><th>Ações</th></tr>'
-    +state.users.map(function(u){return '<tr><td><b>'+esc(u.name)+'</b><div class="small muted">'+esc(u.email||"")+(u.whatsapp?" · "+esc(u.whatsapp):"")+'</div></td>'
+    +users.map(function(u){
+      var key=u.uid||u.id,prot=userProtectionError(u,null,users,meKey);
+      return '<tr><td><b>'+esc(u.name)+'</b>'+(key===meKey?' <span class="badge orange">Você</span>':"")
+      +'<div class="small muted">'+esc(u.email||"")+(u.whatsapp?" · "+esc(u.whatsapp):"")+'</div>'
+      +(fsMode()&&!u.uid?'<div class="small"><span class="badge warn">Sem login na nuvem — edite e salve com uma senha para criar</span></div>':"")+'</td>'
       +'<td><span class="badge orange">'+esc(u.role)+'</span></td>'
       +'<td class="small">'+(u.role==="Administrador"?"Todos":(u.perms||[]).length+" módulo(s)")+'</td>'
-      +'<td>'+(u.active===false?'<span class="badge err">Inativo</span>':'<span class="badge ok">Ativo</span>')+'</td>'
-      +'<td><div class="row"><button class="btn small" onclick="editUser(\''+u.id+'\')">'+icon("editar")+' Editar</button>'
-      +(sessionUser()&&sessionUser().id!==u.id?'<button class="btn small danger" onclick="deleteUser(\''+u.id+'\')">'+icon("excluir")+' Excluir</button>':"")
+      +'<td>'+(u.active?'<span class="badge ok">Ativo</span>':'<span class="badge err">Inativo</span>')+'</td>'
+      +'<td><div class="row"><button class="btn small" onclick="editUser(\''+key+'\')">'+icon("editar")+' Editar</button>'
+      +'<button class="btn small danger" '+(prot?'disabled title="'+esc(prot)+'"':"")+' onclick="deleteUser(\''+key+'\')">'+icon("excluir")+' Excluir</button>'
       +'</div></td></tr>'}).join("")
     +'</table></div></div>';
 }
+function findUserByKey(key){
+  return state.users.find(function(x){return (x.uid||x.id)===key||x.id===key})||null;
+}
 function editUser(id){
-  var u=id?state.users.find(function(x){return x.id===id}):{name:"",email:"",whatsapp:"",role:"Caixa",perms:ROLE_PERMS["Caixa"].slice(),active:true};
-  ui.editingUser=id||"novo";ui._userPerms=(u.perms||ROLE_PERMS[u.role]||[]).slice();
+  var raw=id?findUserByKey(id):null;
+  var u=raw?normalizeUser(raw,raw.uid||raw.id):{name:"",email:"",whatsapp:"",role:"Caixa",perms:ROLE_PERMS["Caixa"].slice(),active:true,uid:""};
+  var me=sessionUser(),meKey=me?(me.uid||me.id):"";
+  var souEu=!!raw&&(u.uid||u.id)===meKey;
+  var naNuvem=!!(fsMode()&&u.uid);
+  ui.editingUser=id||"novo";ui._userPassField=!(fsMode()&&u.uid&&!souEu);ui._userPerms=(u.perms||ROLE_PERMS[u.role]||[]).slice();
+  var campoSenha;
+  if(naNuvem&&!souEu){
+    campoSenha='<div class="field"><label>Senha</label>'
+      +'<p class="small muted" style="margin:6px 0">A senha de outro usuário não pode ser trocada por aqui. Envie o link de recuperação para o e-mail dele:</p>'
+      +'<button type="button" class="btn" onclick="sendUserPasswordReset(\''+esc(u.email)+'\')">'+icon("enviar")+' Enviar recuperação de senha</button></div>';
+  }else{
+    campoSenha='<div class="field"><label>'+(raw?(souEu?"Nova senha (vazio = manter)":"Nova senha (vazio = manter)"):"Senha * (mínimo 6)")+'</label>'
+      +'<input id="us-pass" type="password" autocomplete="new-password"></div>';
+  }
   openModal(modalHead(id?"Editar usuário":"Novo usuário")
     +'<div class="field"><label>Nome *</label><input id="us-name" value="'+esc(u.name)+'"></div>'
-    +'<div class="grid2"><div class="field"><label>E-mail *</label><input id="us-email" type="email" value="'+esc(u.email||"")+'"></div>'
+    +'<div class="grid2"><div class="field"><label>E-mail *</label><input id="us-email" type="email" value="'+esc(u.email||"")+'" '+(naNuvem?'disabled title="O e-mail de login não pode ser trocado aqui"':"")+'>'
+    +(naNuvem?'<div class="small muted">O e-mail de login não muda por aqui. Para trocar, crie um usuário novo com o e-mail certo e desative este.</div>':"")+'</div>'
     +'<div class="field"><label>WhatsApp</label><input id="us-wa" inputmode="tel" value="'+esc(u.whatsapp||"")+'"></div></div>'
     +'<div class="grid2"><div class="field"><label>Cargo</label><select id="us-role" onchange="ui._userPerms=ROLE_PERMS[this.value].slice();editUserKeep(\''+(id||"")+'\')">'
     +Object.keys(ROLE_PERMS).map(function(r){return '<option '+(r===u.role?"selected":"")+">"+r+"</option>"}).join("")+'</select></div>'
-    +'<div class="field"><label>'+(id?"Nova senha (vazio = manter)":"Senha * (mínimo 6)")+'</label><input id="us-pass" type="password"></div></div>'
+    +campoSenha+'</div>'
     +'<label>Permissões por módulo</label><div class="grid2">'
     +MODULES.map(function(m){return '<label class="switch-row" style="border:0;padding:5px 0"><input type="checkbox" class="us-perm" value="'+m[0]+'" '+(ui._userPerms.indexOf(m[0])>=0?"checked":"")+'><span class="perm-label">'+NAV_ICONS[m[0]]+m[1]+"</span></label>"}).join("")+'</div>'
-    +'<label class="switch-row"><input type="checkbox" id="us-active" '+(u.active!==false?"checked":"")+'><span><b>Usuário ativo</b></span></label>'
-    +'<div style="height:12px"></div><button class="btn primary big" onclick="saveUser()">'+icon("salvar")+' Salvar usuário</button>');
+    +'<label class="switch-row"><input type="checkbox" id="us-active" '+(u.active?"checked":"")+'><span><b>Usuário ativo</b><div class="small muted">Desativado, ele não consegue entrar nem operar.</div></span></label>'
+    +'<div style="height:12px"></div><button class="btn primary big" id="us-save" onclick="saveUser()">'+icon("salvar")+' Salvar usuário</button>');
 }
 function editUserKeep(id){
   var name=$("us-name").value,email=$("us-email").value,wa=$("us-wa").value,role=$("us-role").value;
+  var passEl=$("us-pass"),pass=passEl?passEl.value:"";
+  var active=$("us-active").checked;
   editUser(id||null);
   $("us-name").value=name;$("us-email").value=email;$("us-wa").value=wa;$("us-role").value=role;
+  if($("us-pass"))$("us-pass").value=pass;
+  $("us-active").checked=active;
   document.querySelectorAll(".us-perm").forEach(function(cb){cb.checked=ui._userPerms.indexOf(cb.value)>=0});
 }
-async function saveUser(){
-  var name=$("us-name").value.trim(),email=$("us-email").value.trim().toLowerCase(),pass=$("us-pass").value;
-  if(!name||!email)return toast("Digite o nome e o e-mail do usuário.","err");
-  var id=ui.editingUser==="novo"?uid("usr_"):ui.editingUser;
-  var u=state.users.find(function(x){return x.id===id});
-  if(!u&&pass.length<6)return toast("Senha com no mínimo 6 caracteres.","err");
-  if(state.users.some(function(x){return x.email===email&&x.id!==id}))return toast("Já existe usuário com este e-mail.","err");
-  if(!u){u={id:id,createdAt:Date.now()};state.users.push(u)}
-  u.name=name;u.email=email;u.whatsapp=$("us-wa").value.trim();u.role=$("us-role").value;
-  u.perms=Array.prototype.map.call(document.querySelectorAll(".us-perm:checked"),function(cb){return cb.value});
-  if(u.role==="Administrador")u.perms=ROLE_PERMS["Administrador"].slice();
-  u.active=$("us-active").checked;
-  if(pass){u.salt=uid("");u.passHash=await sha256(u.salt+pass)}
-  save();closeModal();toast("Usuário salvo.","ok");
+async function sendUserPasswordReset(email){
+  email=normEmail(email);
+  if(!validEmail(email))return toast("Este usuário não tem e-mail válido para recuperação.","err");
+  if(!initFirebase())return toast("Sem conexão — confira a internet e tente de novo.","err");
+  try{await fs.auth.sendPasswordResetEmail(email);toast("Link de recuperação enviado para "+email+".","ok")}
+  catch(e){toast("Não foi possível enviar: "+fsErr(e),"err")}
 }
-function deleteUser(id){
-  var u=state.users.find(function(x){return x.id===id});if(!u||!confirm("Excluir o usuário "+u.name+"?"))return;
-  state.users=state.users.filter(function(x){return x.id!==id});
-  if(u.uid)fsDelete("users",u.uid);
-  save();render();
+/* Cria o login no Firebase Auth usando um app secundário, para NÃO
+   derrubar a sessão do administrador. Retorna {uid, createdNew} ou
+   lança erro com mensagem simples. Se o e-mail já tinha login e a
+   senha confere, reaproveita o uid (repara login sem perfil). */
+async function createCloudLogin(email,pass){
+  var cfg=parseFirebaseConfig(state.config.firebaseConfig);
+  if(!cfg||typeof firebase==="undefined")throw new Error("Sem conexão com o Firebase — confira a internet e tente de novo.");
+  var appName="vipfichas-novo-usuario-"+Date.now();
+  var app=firebase.initializeApp(cfg,appName);
+  try{
+    var cred;
+    try{
+      cred=await app.auth().createUserWithEmailAndPassword(email,pass);
+      return{uid:cred.user.uid,createdNew:true,app:app,authUser:cred.user};
+    }catch(e){
+      if(String(e&&e.code||"").indexOf("email-already-in-use")<0)throw e;
+      try{
+        cred=await app.auth().signInWithEmailAndPassword(email,pass);
+        return{uid:cred.user.uid,createdNew:false,app:app,authUser:cred.user};
+      }catch(e2){
+        throw new Error("Este e-mail já tem login, mas a senha digitada não confere. Use a senha atual dele, peça para ele recuperar a senha ou cadastre outro e-mail.");
+      }
+    }
+  }catch(e){
+    try{await app.auth().signOut()}catch(_){}
+    try{await app.delete()}catch(_){}
+    if(e&&e.message&&/já tem login/.test(e.message))throw e;
+    throw new Error(fsErr(e));
+  }
+}
+async function discardCloudLogin(login,deleteAccount){
+  if(!login)return;
+  try{if(deleteAccount&&login.createdNew&&login.authUser)await login.authUser.delete()}catch(e){}
+  try{await login.app.auth().signOut()}catch(e){}
+  try{await login.app.delete()}catch(e){}
+}
+async function saveUser(){
+  var isNew=ui.editingUser==="novo";
+  var raw=isNew?null:findUserByKey(ui.editingUser);
+  if(!isNew&&!raw)return toast("Usuário não encontrado. Feche e abra a lista de novo.","err");
+  var atual=raw?normalizeUser(raw,raw.uid||raw.id):null;
+  var me=sessionUser(),meKey=me?(me.uid||me.id):"";
+  var souEu=!!atual&&(atual.uid||atual.id)===meKey;
+  var name=$("us-name").value.trim();
+  var email=atual&&fsMode()&&atual.uid?atual.email:normEmail($("us-email").value);
+  var passEl=$("us-pass"),pass=(ui._userPassField&&passEl)?passEl.value:"";
+  var role=$("us-role").value;
+  var perms=Array.prototype.map.call(document.querySelectorAll(".us-perm:checked"),function(cb){return cb.value});
+  if(role==="Administrador")perms=ROLE_PERMS["Administrador"].slice();
+  var active=$("us-active").checked;
+  var precisaLogin=fsMode()&&(!atual||!atual.uid);
+  var erro=validateUserChange({name:name,email:email,role:role,perms:perms,active:active,pass:pass,isNew:precisaLogin||(!fsMode()&&isNew)},
+    state.users,atual?(atual.uid||atual.id):"");
+  if(erro)return toast(erro,"err");
+  if(atual){
+    erro=userProtectionError(atual,{role:role,active:active},state.users,meKey);
+    if(erro)return toast(erro,"err");
+  }
+  if(cloudIntended()&&!fsMode())
+    return toast("A nuvem está ligada: entre como administrador para cadastrar usuários, para o login valer em todos os aparelhos.","err");
+  var btn=$("us-save");if(btn){btn.disabled=true;btn.textContent="Salvando…"}
+  try{
+    if(fsMode()){
+      if(!me||me.role!=="Administrador")throw new Error("Só o administrador pode cadastrar ou alterar usuários.");
+      var dados={name:name,email:email,whatsapp:$("us-wa").value.trim(),role:role,perms:perms,active:active,
+        createdAt:atual?atual.createdAt||Date.now():Date.now()};
+      if(precisaLogin){
+        var login=await createCloudLogin(email,pass);
+        dados.uid=login.uid;dados.id=login.uid;
+        try{
+          var ref=fs.db.collection("usuarios").doc(login.uid);
+          var snap=await ref.get();
+          if(snap.exists&&!login.createdNew){
+            await discardCloudLogin(login,false);
+            throw new Error("Já existe usuário com este e-mail. Edite o cadastro dele em vez de criar outro.");
+          }
+          await ref.set(userDocData(dados));
+        }catch(e){
+          /* metade falhou: apaga o login recém-criado para não sobrar
+             conta sem perfil (nem perfil sem login). */
+          await discardCloudLogin(login,true);
+          if(e&&/Já existe usuário/.test(e.message))throw e;
+          if(/permission|insufficient/i.test(String(e&&e.code||"")+" "+String(e&&e.message||"")))
+            throw new Error("O login foi desfeito porque as regras do Firestore ainda não permitem o administrador criar o perfil. Publique as regras novas (Configurações → Banco de dados → Copiar regras de segurança) e tente de novo.");
+          throw new Error("Não foi possível salvar o perfil: "+fsErr(e)+". Nada foi criado; tente de novo.");
+        }
+        await discardCloudLogin(login,false);
+        if(raw)state.users=state.users.filter(function(x){return x!==raw});
+        state.users=normalizeUsers(state.users.concat([normalizeUser(dados,login.uid)]));
+        save();closeModal();render();
+        toast("Usuário criado: ele já entra com "+email+" e a senha cadastrada.","ok");
+        return;
+      }
+      /* editar usuário que já tem login na nuvem */
+      if(pass){
+        if(!souEu)throw new Error("A senha de outro usuário não pode ser trocada por aqui. Envie a recuperação de senha para o e-mail dele.");
+        try{await fs.auth.currentUser.updatePassword(pass)}
+        catch(e){throw new Error("Não foi possível trocar sua senha: "+fsErr(e)+".")}
+      }
+      dados.uid=atual.uid;dados.id=atual.uid;
+      await fs.db.collection("usuarios").doc(atual.uid).set(userDocData(dados),{merge:true});
+      Object.assign(raw,normalizeUser(dados,atual.uid));delete raw.passHash;delete raw.salt;
+      state.users=normalizeUsers(state.users);
+      if(souEu)fs.profile=normalizeUser(dados,atual.uid);
+      save();closeModal();render();toast("Usuário salvo.","ok");
+      return;
+    }
+    /* modo local (nuvem desligada): mesmo comportamento, neste aparelho */
+    var u=raw;
+    if(!u){u={id:uid("usr_"),createdAt:Date.now()};state.users.push(u)}
+    u.name=name;u.email=email;u.whatsapp=$("us-wa").value.trim();u.role=role;u.perms=perms;u.active=active;
+    if(pass){u.salt=uid("");u.passHash=await sha256(u.salt+pass)}
+    state.users=normalizeUsers(state.users);
+    save();closeModal();render();toast("Usuário salvo.","ok");
+  }catch(e){
+    if(btn){btn.disabled=false;btn.innerHTML=icon("salvar")+" Salvar usuário"}
+    toast(e&&e.message?e.message:"Não foi possível salvar o usuário.","err");
+  }
+}
+async function deleteUser(key){
+  var raw=findUserByKey(key);if(!raw)return;
+  var u=normalizeUser(raw,raw.uid||raw.id);
+  var me=sessionUser(),meKey=me?(me.uid||me.id):"";
+  var erro=userProtectionError(u,null,state.users,meKey);
+  if(erro)return toast(erro,"err");
+  var aviso=fsMode()&&u.uid
+    ?"Excluir o usuário "+u.name+"? O perfil é apagado e ele não consegue mais entrar nem operar."
+    :"Excluir o usuário "+u.name+"?";
+  if(!confirm(aviso))return;
+  try{
+    if(fsMode()&&u.uid)await fs.db.collection("usuarios").doc(u.uid).delete();
+  }catch(e){
+    return toast("Não foi possível excluir: "+fsErr(e)+". O usuário continua cadastrado.","err");
+  }
+  state.users=state.users.filter(function(x){return x!==raw});
+  state.users=normalizeUsers(state.users);
+  save();render();toast("Usuário excluído.","ok");
 }
 /* ---------- configurações ---------- */
 function viewConfig(){
@@ -2492,7 +2811,7 @@ function importBackup(input){
   reader.onload=function(){try{var s=JSON.parse(reader.result);
     if(!s||!s.config||!Array.isArray(s.drinks))throw new Error("arquivo inválido");
     if(!confirm("Importar o backup e substituir os dados atuais deste aparelho?"))return;
-    state=Object.assign(seedState(),s);state.config=migrateConfig(Object.assign(seedState().config,s.config));save();render();toast("Backup importado.","ok");
+    state=Object.assign(seedState(),s);state.config=migrateConfig(Object.assign(seedState().config,s.config));state.users=normalizeUsers(state.users);save();render();toast("Backup importado.","ok");
   }catch(e){toast("Backup inválido: "+e.message,"err")}};
   reader.readAsText(file);
 }
@@ -2552,7 +2871,7 @@ if(typeof module!=="undefined"&&module.exports){
     applyQueuePrep:applyQueuePrep,applyDeliverPrep:applyDeliverPrep,applyRemovePrep:applyRemovePrep,
     applyUndoRedeem:applyUndoRedeem,applyFastRelease:applyFastRelease,applyUndoFast:applyUndoFast,prepQueueAll:prepQueueAll,queuedQty:queuedQty,sortedWalletItems:sortedWalletItems,fastItemMax:fastItemMax,fastSelections:fastSelections,fastQtyChange:fastQtyChange,fastDialogItemsHtml:fastDialogItemsHtml,
     handleFastCode:handleFastCode,fastConfirmRelease:fastConfirmRelease,fastCancel:fastCancel,fastDismiss:fastDismiss,fastQueueDrink:fastQueueDrink,fastPlusOne:fastPlusOne,fastUndo:fastUndo,fastScreenHtml:fastScreenHtml,viewBarman:viewBarman,barmanLookup:barmanLookup,barmanOpenDialog:barmanOpenDialog,beep:beep,unlockAudio:unlockAudio,lastBeep:function(){return _lastBeep},getUi:function(){return ui},
-    getState:function(){return state},setState:function(s){state=s},parseFirebaseConfig:parseFirebaseConfig,fsErr:fsErr,migrateConfig:migrateConfig,DEFAULT_FIREBASE_CONFIG:DEFAULT_FIREBASE_CONFIG,DEFAULT_CATALOG_URL:DEFAULT_CATALOG_URL,VIP_VERSION:VIP_VERSION};
+    getState:function(){return state},setState:function(s){state=s},parseFirebaseConfig:parseFirebaseConfig,fsErr:fsErr,migrateConfig:migrateConfig,normEmail:normEmail,validEmail:validEmail,normalizeUser:normalizeUser,normalizeUsers:normalizeUsers,userDocData:userDocData,validateUserChange:validateUserChange,userProtectionError:userProtectionError,activeAdmins:activeAdmins,viewUsuarios:viewUsuarios,editUser:editUser,saveUser:saveUser,deleteUser:deleteUser,doLogin:doLogin,can:can,sessionUser:sessionUser,fsSerialize:fsSerialize,fsDeserialize:fsDeserialize,loadFsProfile:loadFsProfile,quickBarHtml:quickBarHtml,getFs:function(){return fs},setFs:function(x){Object.assign(fs,x)},DEFAULT_FIREBASE_CONFIG:DEFAULT_FIREBASE_CONFIG,DEFAULT_CATALOG_URL:DEFAULT_CATALOG_URL,VIP_VERSION:VIP_VERSION};
 }
 if(typeof document!=="undefined")document.addEventListener("DOMContentLoaded",init);
 </script>

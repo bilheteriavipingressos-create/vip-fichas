@@ -12,11 +12,11 @@ service cloud.firestore {
     function isOp() {
       return signedIn()
         && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
-        && profile().ativo == true;
+        && profile().get('ativo', true) == true;
     }
-    function isAdmin() { return isOp() && profile().cargo == 'Administrador'; }
+    function isAdmin() { return isOp() && profile().get('cargo', '') == 'Administrador'; }
     function can(mod) {
-      return isAdmin() || (isOp() && profile().permissoes[mod] == true);
+      return isAdmin() || (isOp() && profile().get('permissoes', {}).get(mod, false) == true);
     }
     // Catálogo público (sem custo e sem estoque exato)
     match /catalogoPublico/{doc} {
@@ -37,12 +37,14 @@ service cloud.firestore {
     match /usuarios/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
-      allow create: if signedIn() && request.auth.uid == uid && (
-        isAdmin()
-        || (!exists(/databases/$(database)/documents/configuracoes/bootstrap)
-            && request.resource.data.cargo == 'Administrador')
-      );
-      allow update, delete: if isAdmin();
+      // Administrador cria o perfil de um operador novo (uid dele);
+      // o primeiro administrador cria o próprio, só sem bootstrap.
+      allow create: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && !exists(/databases/$(database)/documents/configuracoes/bootstrap)
+            && request.resource.data.cargo == 'Administrador');
+      allow update: if isAdmin();
+      allow delete: if isAdmin() && request.auth.uid != uid;
     }
     match /categorias/{doc} {
       allow read: if isOp();
