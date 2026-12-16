@@ -1,5 +1,5 @@
 rules_version = '2';
-// VIP Fichas 1.16 — regras de segurança do Firestore
+// VIP Fichas 1.17 — regras de segurança do Firestore
 // Correções da auditoria de 16/12/2026 (achados 1, 2 e 8):
 // - pedido público com campos fechados, token = id em formato fechado,
 //   preço conferido contra bebidas (primeiros itens, limite de get() das
@@ -26,7 +26,7 @@ service cloud.firestore {
     function photoOk(v) {
       return v is string && v.size() <= 400000
         && (v == ''
-          || v.matches('^https://[^\\s]{1,2000}$')
+          || (v.size() <= 2000 && v.matches('^https://[^ ]+$'))
           || v.matches('^data:image/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$'));
     }
 
@@ -106,7 +106,7 @@ service cloud.firestore {
     function logoOk(v) {
       return v is string && v.size() <= 900000
         && (v == ''
-          || v.matches('^https://[^\\s]{1,2000}$')
+          || (v.size() <= 2000 && v.matches('^https://[^ ]+$'))
           || v.matches('^data:image/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$'));
     }
     function itemOk(i) {
@@ -348,7 +348,7 @@ service cloud.firestore {
         && (!('logo' in request.resource.data) || logoOk(request.resource.data.logo))
         && (!('catalogUrl' in request.resource.data)
           || request.resource.data.catalogUrl == ''
-          || request.resource.data.catalogUrl.matches('^https://[^\\s]{1,500}$'));
+          || (request.resource.data.catalogUrl.size() <= 500 && request.resource.data.catalogUrl.matches('^https://[^ ]+$')));
       allow delete: if can('configuracoes');
     }
 
@@ -377,7 +377,7 @@ service cloud.firestore {
         && (!('logo' in request.resource.data) || logoOk(request.resource.data.logo))
         && (!('catalogUrl' in request.resource.data)
           || request.resource.data.catalogUrl == ''
-          || request.resource.data.catalogUrl.matches('^https://[^\\s]{1,500}$'));
+          || (request.resource.data.catalogUrl.size() <= 500 && request.resource.data.catalogUrl.matches('^https://[^ ]+$')));
       // Primeiro administrador: bootstrap nasce uma vez, com o uid dele,
       // e nunca é alterado/apagado pela API (só no console).
       allow create: if doc == 'bootstrap' && signedIn()
