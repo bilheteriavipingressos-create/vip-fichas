@@ -1,5 +1,5 @@
 rules_version = '2';
-// VIP Fichas 1.15 — regras de segurança do Firestore
+// VIP Fichas 1.16 — regras de segurança do Firestore
 // Correções da auditoria de 16/12/2026 (achados 1, 2 e 8):
 // - pedido público com campos fechados, token = id em formato fechado,
 //   preço conferido contra bebidas (primeiros itens, limite de get() das

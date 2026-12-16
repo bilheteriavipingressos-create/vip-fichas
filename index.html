@@ -6,7 +6,7 @@
 <title>VIP Fichas — fichas de bebidas com QR Code</title>
 <meta name="description" content="VIP Fichas: compre fichas de bebidas pelo Pix e retire no balcão com QR Code.">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<!-- CSP (1.15): GitHub Pages não permite headers próprios, então vai por meta.
+<!-- CSP (1.16, mantida da 1.15): GitHub Pages não permite headers próprios, então vai por meta.
      script-src ainda precisa de 'unsafe-inline' (handlers inline do sistema);
      mesmo assim bloqueia script externo injetado, object/embed e base trocada.
      connect-src cobre Firestore/Auth/App Check; img https+data (foto da bebida
@@ -22,7 +22,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" integrity="sha384-TnlRYaR4JYz/lpaGuaiU61PjNberSA4vjLjtF+oRC/IkohkJqnWxw5EmDSOt1vA1" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js" integrity="sha384-E3vxFxXu8FhW5kvqdQJ5Yf8ugrV7iCJP8jgnItRH2Rk8Q08cJzJGTi/oMC3FEp3j" crossorigin="anonymous"></script>
 <style>
-/* VIP Fichas 1.15 — correções de segurança da auditoria de 16/12/2026:
+/* VIP Fichas 1.16 — correção urgente da tela quebrada no ar
+   (comentário JS sem literal de fechamento de script, que encerrava
+   o script principal e despejava código na tela); mantém as
+   correções de segurança da 1.15 (auditoria de 16/12/2026):
    XSS via pedido público, preço/saldo conferidos na confirmação,
    sincronização pontual, regras por transição, CSP/SRI e WebView
    restrita. 1.14 — correção da venda no Caixa (pedido gravado na
@@ -285,14 +288,14 @@ img.thumb{border:1px solid var(--line)}
 <div id="toast" role="status"></div>
 <script>
 "use strict";
-/* VIP Fichas 1.15 — fichas virtuais de bebidas: catálogo do cliente,
+/* VIP Fichas 1.16 — fichas virtuais de bebidas: catálogo do cliente,
    Pix por QR Code na tela, QR carteira com saldo, barman, caixa e
    backend completo. Firebase do projeto vipfichas-990f4 já embutido
    como padrão (configuração pública, não é senha): sistema e catálogo
    abrem ligados a ele. Se banco/Auth/regras ainda não estiverem
    prontos no console, o sistema orienta os passos e mantém o modo
    local de teste acessível, sem prender o operador fora. */
-var VIP_VERSION="1.15";
+var VIP_VERSION="1.16";
 var DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyByYvO4Zuao_GTEPoAWpWZE83Ji1FQPDEA",authDomain:"vipfichas-990f4.firebaseapp.com",projectId:"vipfichas-990f4",storageBucket:"vipfichas-990f4.firebasestorage.app",messagingSenderId:"551415446693",appId:"1:551415446693:web:5a001557b6a9426122a14c"};
 var DEFAULT_FIREBASE_CONFIG_TEXT=JSON.stringify(DEFAULT_FIREBASE_CONFIG,null,2);
 var DEFAULT_CATALOG_URL="https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html";
@@ -531,7 +534,7 @@ function $(id){return typeof document!=="undefined"?document.getElementById(id):
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 /* Valor vindo do banco dentro de onclick="fn(...)": JSON.stringify gera a
    string JS com aspas e esc() protege o atributo HTML. Token/id forjado com
-   aspas, barra ou </script> vira texto comum, nunca código (achado 1). */
+   aspas, barra ou fechamento de script vira texto comum, nunca código (achado 1). */
 function jsq(v){return esc(JSON.stringify(String(v==null?"":v)))}
 /* Foto/logo só entra se for data:image (foto comprimida no aparelho) ou
    https:// sem espaços/aspas. http://, javascript: e data:text/html vindos
@@ -667,7 +670,7 @@ function pickFastItem(o){
 /* ---------- regras Firestore (mesmo texto do firestore.rules) ---------- */
 var FIRESTORE_RULES=[
 "rules_version = '2';",
-"// VIP Fichas 1.15 — regras de segurança do Firestore",
+"// VIP Fichas 1.16 — regras de segurança do Firestore",
 "// Correções da auditoria de 16/12/2026 (achados 1, 2 e 8):",
 "// - pedido público com campos fechados, token = id em formato fechado,",
 "//   preço conferido contra bebidas (primeiros itens, limite de get() das",

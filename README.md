@@ -1,4 +1,4 @@
-# VIP Fichas 1.15
+# VIP Fichas 1.16
 
 Sistema de venda de fichas virtuais de cerveja e outras bebidas para bar
 com bastante movimento. O cliente entra no catálogo, coloca as fichas no
@@ -13,9 +13,15 @@ baixar o saldo (retirada parcial permitida).
 | `index.html` | Sistema completo (Painel, Catálogo, Caixa, Barman, Bebidas, Categorias, Estoque, Clientes, Pedidos/Carteiras, Resgates, Relatórios, Usuários, Configurações). Pronto para GitHub Pages. |
 | `catalogo.html` | Catálogo público do cliente (mesma base, modo cliente: sem Admin/Barman). Publicado em https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html (sistema em https://bilheteriavipingressos-create.github.io/vip-fichas/) |
 | `firestore.rules` | Regras de segurança do Firestore (também copiáveis em Configurações → Banco de dados Firestore). |
-| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.15 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
+| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.16 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
 
-## Segurança (1.15 — auditoria de 16/12/2026)
+## Segurança (1.15, mantida na 1.16 — auditoria de 16/12/2026)
+
+- **1.16 (correção urgente, 16/12/2026):** um comentário JS continha o
+  literal de fechamento de script, que encerrava o script principal no
+  parser HTML e despejava código cru na tela (web e APK 1.15). Trocado
+  por texto sem a tag; nenhum comportamento nem regra mudou (só o
+  cabeçalho de versão das regras).
 
 - Pedido público não executa código na tela do caixa (escape em todo
   `onclick`/atributo) e não nasce com preço/saldo adulterado: na
@@ -302,7 +308,8 @@ repositório, em arquivo local protegido).
   Authentication e-mail/senha ativo, domínio autorizado, regras
   publicadas, administrador criado e dados migrados (catálogo público
   lendo do Firestore). Câmera física só no aparelho.
-- Versão 1.15 (segurança): republicar as regras novas no console
+- Versão 1.16 (correção urgente da tela quebrada; regras iguais às
+  da 1.15): republicar as regras novas no console
   Firebase é o passo que falta para as travas valerem no banco; depois
   testar no aparelho login, venda Pix, câmera do barman e fila.
 - Próxima fase sugerida: Pix dinâmico com confirmação automática via
