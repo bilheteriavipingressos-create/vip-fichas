@@ -1,94 +1,499 @@
 rules_version = '2';
-// VIP Fichas — regras de segurança do Firestore
-// Catálogo público: só lê catalogoPublico/configPublica, cria cliente e
+// VIP Fichas 1.15 — regras de segurança do Firestore
+// Correções da auditoria de 16/12/2026 (achados 1, 2 e 8):
+// - pedido público com campos fechados, token = id em formato fechado,
+//   preço conferido contra bebidas (primeiros itens, limite de get() das
+//   regras) e total recalculado; a confirmação no caixa recalcula TODOS
+//   os itens e bloqueia divergência e saldo já baixado;
+// - operador só faz a transição do seu cargo (confirmar, cancelar,
+//   renovar, baixar/fila): ninguém reescreve preço, total, cliente ou
+//   quantidade de um pedido pela API;
+// - barman não escreve em bebidas; estoque só muda o campo stock;
+// - leitura de clientes/configurações/movimentações só de quem precisa.
+// Compatibilidade: o app antigo (1.14) continua vendendo/baixando com
+// estas regras; o app novo funciona com as regras antigas até republicar.
+// Catálogo público: lê catalogoPublico/configPublica, cria cliente e
 // pedido aguardando pagamento e lê a própria carteira pelo token (get,
-// sem listagem). Operador autenticado com permissão faz o resto.
+// sem listagem).
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
     function profile() {
       return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
     }
+    function isAdmin() { return isOp() && profile().get('cargo', '') == 'Administrador'; }
+    function isStr(v, max) { return v is string && v.size() <= max; }
+    function optBool(d, k) { return !(k in d) || d[k] is bool; }
+    function photoOk(v) {
+      return v is string && v.size() <= 400000
+        && (v == ''
+          || v.matches('^https://[^\\s]{1,2000}$')
+          || v.matches('^data:image/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    // ---------- itens de pedido ----------
+    // Preço do item contra o cadastro. Bebida ainda não migrada não trava
+    // a venda: quem bloqueia bebida inexistente é a confirmação no caixa.
+    function itensSchemaOk(itens) {
+      return itens is list && itens.size() >= 1 && itens.size() <= 50
+        && itemOk(itens[0])
+        && (itens.size() < 2 || itemOk(itens[1]))
+        && (itens.size() < 3 || itemOk(itens[2]))
+        && (itens.size() < 4 || itemOk(itens[3]))
+        && (itens.size() < 5 || itemOk(itens[4]))
+        && (itens.size() < 6 || itemOk(itens[5]))
+        && (itens.size() < 7 || itemOk(itens[6]))
+        && (itens.size() < 8 || itemOk(itens[7]))
+        && (itens.size() < 9 || itemOk(itens[8]))
+        && (itens.size() < 10 || itemOk(itens[9]))
+        && (itens.size() < 11 || itemOk(itens[10]))
+        && (itens.size() < 12 || itemOk(itens[11]))
+        && (itens.size() < 13 || itemOk(itens[12]))
+        && (itens.size() < 14 || itemOk(itens[13]))
+        && (itens.size() < 15 || itemOk(itens[14]))
+        && (itens.size() < 16 || itemOk(itens[15]))
+        && (itens.size() < 17 || itemOk(itens[16]))
+        && (itens.size() < 18 || itemOk(itens[17]))
+        && (itens.size() < 19 || itemOk(itens[18]))
+        && (itens.size() < 20 || itemOk(itens[19]));
+    }
+    function itensZerados(itens) {
+      return itens is list && itens.size() >= 1
+        && itens[0].redeemed == 0
+        && (itens.size() < 2 || itens[1].redeemed == 0)
+        && (itens.size() < 3 || itens[2].redeemed == 0)
+        && (itens.size() < 4 || itens[3].redeemed == 0)
+        && (itens.size() < 5 || itens[4].redeemed == 0)
+        && (itens.size() < 6 || itens[5].redeemed == 0)
+        && (itens.size() < 7 || itens[6].redeemed == 0)
+        && (itens.size() < 8 || itens[7].redeemed == 0)
+        && (itens.size() < 9 || itens[8].redeemed == 0)
+        && (itens.size() < 10 || itens[9].redeemed == 0)
+        && (itens.size() < 11 || itens[10].redeemed == 0)
+        && (itens.size() < 12 || itens[11].redeemed == 0)
+        && (itens.size() < 13 || itens[12].redeemed == 0)
+        && (itens.size() < 14 || itens[13].redeemed == 0)
+        && (itens.size() < 15 || itens[14].redeemed == 0)
+        && (itens.size() < 16 || itens[15].redeemed == 0)
+        && (itens.size() < 17 || itens[16].redeemed == 0)
+        && (itens.size() < 18 || itens[17].redeemed == 0)
+        && (itens.size() < 19 || itens[18].redeemed == 0)
+        && (itens.size() < 20 || itens[19].redeemed == 0);
+    }
+    function itemUpdateOk(oldI, newI, allowDecrease) {
+      return newI is map
+        && newI.drinkId == oldI.drinkId
+        && newI.qty == oldI.qty
+        && newI.price == oldI.price
+        && newI.name == oldI.name
+        && newI.redeemed is int && newI.redeemed >= 0
+        && newI.redeemed <= newI.qty
+        && (allowDecrease || newI.redeemed >= oldI.redeemed);
+    }
+
+    function signedIn() { return request.auth != null; }
     function isOp() {
       return signedIn()
         && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
         && profile().get('ativo', true) == true;
     }
-    function isAdmin() { return isOp() && profile().get('cargo', '') == 'Administrador'; }
     function can(mod) {
       return isAdmin() || (isOp() && profile().get('permissoes', {}).get(mod, false) == true);
     }
-    // Catálogo público (sem custo e sem estoque exato)
+    function optStr(d, k, max) { return !(k in d) || isStr(d[k], max); }
+    function optInt(d, k, min, max) {
+      return !(k in d) || (d[k] is int && d[k] >= min && d[k] <= max);
+    }
+    function logoOk(v) {
+      return v is string && v.size() <= 900000
+        && (v == ''
+          || v.matches('^https://[^\\s]{1,2000}$')
+          || v.matches('^data:image/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$'));
+    }
+    function itemOk(i) {
+      return i is map
+        && i.keys().hasOnly(['drinkId', 'name', 'price', 'qty', 'redeemed', 'prep'])
+        && i.keys().hasAll(['drinkId', 'name', 'price', 'qty', 'redeemed'])
+        && i.drinkId is string && i.drinkId.matches('^[A-Za-z0-9_-]{1,64}$')
+        && isStr(i.name, 120) && i.name.size() > 0
+        && i.price is number && i.price > 0 && i.price <= 100000
+        && i.qty is int && i.qty >= 1 && i.qty <= 999
+        && i.redeemed is int && i.redeemed == 0
+        && optBool(i, 'prep');
+    }
+    function itemPriceOk(i) {
+      return !exists(/databases/$(database)/documents/bebidas/$(i.drinkId))
+        || get(/databases/$(database)/documents/bebidas/$(i.drinkId)).data.get('price', -1) == i.price;
+    }
+    function itensPrecoOk(itens) {
+      return itens is list && itens.size() >= 1
+        && itemPriceOk(itens[0])
+        && (itens.size() < 2 || itemPriceOk(itens[1]))
+        && (itens.size() < 3 || itemPriceOk(itens[2]))
+        && (itens.size() < 4 || itemPriceOk(itens[3]))
+        && (itens.size() < 5 || itemPriceOk(itens[4]));
+    }
+    function totalOk(d) {
+      return d.total is number && d.total > 0 && d.total <= 1000000
+        && (d.itens.size() > 5
+          || math.abs(d.total - (d.itens[0].price * d.itens[0].qty + (d.itens.size() > 1 ? d.itens[1].price * d.itens[1].qty : 0) + (d.itens.size() > 2 ? d.itens[2].price * d.itens[2].qty : 0) + (d.itens.size() > 3 ? d.itens[3].price * d.itens[3].qty : 0) + (d.itens.size() > 4 ? d.itens[4].price * d.itens[4].qty : 0))) < 0.011);
+    }
+    function itensUpdateOk(oldItens, newItens, allowDecrease) {
+      return oldItens is list && newItens is list
+        && newItens.size() == oldItens.size() && newItens.size() >= 1
+        && itemUpdateOk(oldItens[0], newItens[0], allowDecrease)
+        && (newItens.size() < 2 || itemUpdateOk(oldItens[1], newItens[1], allowDecrease))
+        && (newItens.size() < 3 || itemUpdateOk(oldItens[2], newItens[2], allowDecrease))
+        && (newItens.size() < 4 || itemUpdateOk(oldItens[3], newItens[3], allowDecrease))
+        && (newItens.size() < 5 || itemUpdateOk(oldItens[4], newItens[4], allowDecrease))
+        && (newItens.size() < 6 || itemUpdateOk(oldItens[5], newItens[5], allowDecrease))
+        && (newItens.size() < 7 || itemUpdateOk(oldItens[6], newItens[6], allowDecrease))
+        && (newItens.size() < 8 || itemUpdateOk(oldItens[7], newItens[7], allowDecrease))
+        && (newItens.size() < 9 || itemUpdateOk(oldItens[8], newItens[8], allowDecrease))
+        && (newItens.size() < 10 || itemUpdateOk(oldItens[9], newItens[9], allowDecrease))
+        && (newItens.size() < 11 || itemUpdateOk(oldItens[10], newItens[10], allowDecrease))
+        && (newItens.size() < 12 || itemUpdateOk(oldItens[11], newItens[11], allowDecrease))
+        && (newItens.size() < 13 || itemUpdateOk(oldItens[12], newItens[12], allowDecrease))
+        && (newItens.size() < 14 || itemUpdateOk(oldItens[13], newItens[13], allowDecrease))
+        && (newItens.size() < 15 || itemUpdateOk(oldItens[14], newItens[14], allowDecrease))
+        && (newItens.size() < 16 || itemUpdateOk(oldItens[15], newItens[15], allowDecrease))
+        && (newItens.size() < 17 || itemUpdateOk(oldItens[16], newItens[16], allowDecrease))
+        && (newItens.size() < 18 || itemUpdateOk(oldItens[17], newItens[17], allowDecrease))
+        && (newItens.size() < 19 || itemUpdateOk(oldItens[18], newItens[18], allowDecrease))
+        && (newItens.size() < 20 || itemUpdateOk(oldItens[19], newItens[19], allowDecrease));
+    }
+    function usuarioOk(uid) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['id', 'uid', 'nome', 'name', 'email', 'whatsapp',
+               'cargo', 'role', 'ativo', 'active', 'permissoes', 'perms',
+               'createdAt', 'atualizadoEm'])
+        && d.get('uid', uid) == uid
+        && d.cargo in ['Administrador', 'Caixa', 'Barman']
+        && optStr(d, 'id', 64) && optStr(d, 'nome', 120) && optStr(d, 'name', 120)
+        && optStr(d, 'email', 120) && optStr(d, 'whatsapp', 30)
+        && optStr(d, 'role', 20)
+        && optBool(d, 'ativo') && optBool(d, 'active')
+        && (!('permissoes' in d) || d.permissoes is map)
+        && (!('perms' in d) || (d.perms is list && d.perms.size() <= 20))
+        && optInt(d, 'createdAt', 0, 99999999999999)
+        && optInt(d, 'atualizadoEm', 0, 99999999999999);
+    }
+    function bebidaOk(doc) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['id', 'name', 'categoryId', 'description',
+               'price', 'cost', 'stock', 'minStock', 'icon', 'prep', 'photo',
+               'active', 'sort', 'atualizadoEm', 'atualizadoPor'])
+        && d.get('id', doc) == doc
+        && isStr(d.name, 120) && d.name.size() > 0
+        && d.price is number && d.price > 0 && d.price <= 100000
+        && d.stock is int && d.stock >= 0 && d.stock <= 1000000
+        && optStr(d, 'categoryId', 64) && optStr(d, 'description', 500)
+        && optStr(d, 'icon', 30) && optStr(d, 'atualizadoPor', 80)
+        && (!('cost' in d) || (d.cost is number && d.cost >= 0 && d.cost <= 100000))
+        && optInt(d, 'minStock', 0, 1000000)
+        && optInt(d, 'sort', -1000, 100000)
+        && optInt(d, 'atualizadoEm', 0, 99999999999999)
+        && optBool(d, 'prep') && optBool(d, 'active')
+        && (!('photo' in d) || photoOk(d.photo));
+    }
+    function clienteOk(doc) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['id', 'name', 'nome', 'whatsapp', 'cpf',
+               'email', 'blocked', 'notes', 'createdAt', 'atualizadoEm',
+               'atualizadoPor'])
+        && d.get('id', doc) == doc
+        && doc.matches('^[A-Za-z0-9_-]{4,64}$')
+        && isStr(d.get('nome', d.get('name', '')), 120)
+        && d.get('nome', d.get('name', '')).size() > 0
+        && optStr(d, 'name', 120) && optStr(d, 'nome', 120)
+        && optStr(d, 'whatsapp', 30) && optStr(d, 'cpf', 20)
+        && optStr(d, 'email', 120) && optStr(d, 'notes', 500)
+        && optStr(d, 'atualizadoPor', 80)
+        && optBool(d, 'blocked')
+        && optInt(d, 'createdAt', 0, 99999999999999)
+        && optInt(d, 'atualizadoEm', 0, 99999999999999);
+    }
+    function pedidoCreateOk(token) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['id', 'token', 'code', 'clientId', 'clientName',
+               'whatsapp', 'cpf', 'table', 'items', 'itens', 'total',
+               'payment', 'status', 'source', 'operator', 'createdAt',
+               'paidAt', 'expiresAt', 'redeemKeys', 'confirmKey',
+               'pixPayload', 'prepQueue', 'atualizadoEm', 'atualizadoPor'])
+        && d.keys().hasAll(['id', 'token', 'code', 'clientName', 'itens',
+             'total', 'payment', 'status', 'source', 'createdAt', 'expiresAt'])
+        && token.matches('^[A-Za-z0-9_-]{16,64}$')
+        && d.token == token
+        && d.id is string && d.id.matches('^[A-Za-z0-9_-]{4,64}$')
+        && d.code is string && d.code.matches('^[0-9]{6}$')
+        && isStr(d.clientName, 120) && d.clientName.size() > 0
+        && d.status in ['aguardando', 'aguardando_conferencia']
+        && d.payment in ['pix', 'dinheiro', 'cartao']
+        && d.source in ['cliente', 'catalogo', 'caixa']
+        && itensSchemaOk(d.itens)
+        && itensPrecoOk(d.itens)
+        && totalOk(d)
+        && (!('items' in d) || d.items == d.itens)
+        && optStr(d, 'clientId', 64) && optStr(d, 'whatsapp', 30)
+        && optStr(d, 'cpf', 20) && optStr(d, 'table', 20)
+        && optStr(d, 'operator', 80) && optStr(d, 'confirmKey', 80)
+        && optStr(d, 'pixPayload', 500) && optStr(d, 'atualizadoPor', 80)
+        && d.createdAt is int && d.createdAt > 0
+        && d.expiresAt is int && d.expiresAt > 0
+        && optInt(d, 'paidAt', 0, 99999999999999)
+        && optInt(d, 'atualizadoEm', 0, 99999999999999)
+        && (!('redeemKeys' in d) || (d.redeemKeys is list && d.redeemKeys.size() == 0))
+        && (!('prepQueue' in d) || (d.prepQueue is list && d.prepQueue.size() == 0));
+    }
+    // Administrador migrando/restaurando pedido já pago: forma mínima.
+    function pedidoAdminOk(token) {
+      let d = request.resource.data;
+      return token.matches('^[A-Za-z0-9_-]{16,64}$')
+        && d.get('token', token) == token
+        && d.status in ['aguardando', 'aguardando_conferencia', 'pago',
+             'cancelado', 'estornado']
+        && d.total is number && d.total >= 0 && d.total <= 1000000
+        && d.itens is list && d.itens.size() >= 1 && d.itens.size() <= 50;
+    }
+
+    function pedidoUpdateOk(token) {
+      let old = resource.data;
+      let d = request.resource.data;
+      let changed = d.diff(old).affectedKeys();
+      let oldItens = old.get('itens', old.get('items', []));
+      let newItens = d.get('itens', d.get('items', []));
+      let keysGrew = d.get('redeemKeys', []).size() > old.get('redeemKeys', []).size();
+      return
+        // Cliente marca "já paguei": só status + carimbo.
+        (old.status == 'aguardando'
+          && d.status == 'aguardando_conferencia'
+          && changed.hasOnly(['status', 'atualizadoEm', 'atualizadoPor']))
+        // Confirmar Pix (caixa/pedidos): preço e saldo conferidos de novo.
+        || ((can('caixa') || can('pedidos'))
+          && old.status in ['aguardando', 'aguardando_conferencia']
+          && d.status == 'pago'
+          && changed.hasOnly(['status', 'paidAt', 'expiresAt', 'confirmKey',
+               'itens', 'items', 'atualizadoEm', 'atualizadoPor'])
+          && itensZerados(oldItens)
+          && itensPrecoOk(oldItens)
+          && itensUpdateOk(oldItens, newItens, false))
+        // Cancelar/estornar (caixa/pedidos): só o status muda.
+        || ((can('caixa') || can('pedidos'))
+          && old.status in ['aguardando', 'aguardando_conferencia', 'pago']
+          && (d.status == 'cancelado'
+            || (d.status == 'estornado' && old.status == 'pago'))
+          && changed.hasOnly(['status', 'atualizadoEm', 'atualizadoPor']))
+        // Renovar validade (caixa/pedidos): só expiresAt, para o futuro.
+        || ((can('caixa') || can('pedidos'))
+          && old.status == 'pago' && d.status == 'pago'
+          && changed.hasOnly(['expiresAt', 'atualizadoEm', 'atualizadoPor'])
+          && d.expiresAt is int && d.expiresAt > request.time.toMillis())
+        // Baixar ficha / fila de preparo / desfazer (barman/pedidos/caixa):
+        // item não muda de bebida, quantidade nem preço; saldo só desce
+        // com chave nova de desfazer (redeemKeys crescendo).
+        || ((can('barman') || can('pedidos') || can('caixa'))
+          && old.status == 'pago' && d.status == 'pago'
+          && changed.hasOnly(['itens', 'items', 'prepQueue', 'redeemKeys',
+               'atualizadoEm', 'atualizadoPor'])
+          && itensUpdateOk(oldItens, newItens, keysGrew)
+          && d.get('prepQueue', []).size() <= 50
+          && d.get('redeemKeys', []).size() <= 500)
+        // Reenvio sem mudança de conteúdo (app antigo em lote): só carimbo.
+        || ((can('pedidos') || can('caixa') || can('barman'))
+          && d.status == old.status
+          && changed.hasOnly(['atualizadoEm', 'atualizadoPor']))
+        // Administrador corrige/migra, com forma mínima.
+        || (isAdmin() && pedidoAdminOk(token));
+    }
+
+    // ---------- catálogo público ----------
     match /catalogoPublico/{doc} {
       allow read: if true;
-      allow write: if can('bebidas');
+      allow create, update: if can('bebidas')
+        && request.resource.data.keys().hasOnly(['id', 'kind', 'name', 'categoryId',
+             'categoryName', 'categoryIcon', 'description', 'price', 'icon',
+             'prep', 'photo', 'active', 'available', 'sort'])
+        && isStr(request.resource.data.name, 120)
+        && request.resource.data.name.size() > 0
+        && optStr(request.resource.data, 'id', 64)
+        && optStr(request.resource.data, 'kind', 20)
+        && optStr(request.resource.data, 'categoryId', 64)
+        && optStr(request.resource.data, 'categoryName', 120)
+        && optStr(request.resource.data, 'categoryIcon', 30)
+        && optStr(request.resource.data, 'description', 500)
+        && optStr(request.resource.data, 'icon', 30)
+        && optBool(request.resource.data, 'prep')
+        && optBool(request.resource.data, 'active')
+        && optBool(request.resource.data, 'available')
+        && optInt(request.resource.data, 'sort', -1000, 100000)
+        && (!('photo' in request.resource.data) || photoOk(request.resource.data.photo))
+        && (request.resource.data.get('kind', '') == 'categoria'
+          || (request.resource.data.price is number
+            && request.resource.data.price > 0
+            && request.resource.data.price <= 100000));
+      allow delete: if can('bebidas');
     }
     match /configPublica/{doc} {
       allow read: if true;
-      allow write: if can('configuracoes');
+      allow create, update: if can('configuracoes')
+        && request.resource.data.keys().hasOnly(['barName', 'logo', 'whatsapp',
+             'address', 'pixKey', 'pixReceiver', 'pixCity', 'validityHours',
+             'catalogUrl'])
+        && optStr(request.resource.data, 'barName', 120)
+        && optStr(request.resource.data, 'whatsapp', 30)
+        && optStr(request.resource.data, 'address', 300)
+        && optStr(request.resource.data, 'pixKey', 200)
+        && optStr(request.resource.data, 'pixReceiver', 120)
+        && optStr(request.resource.data, 'pixCity', 60)
+        && optInt(request.resource.data, 'validityHours', 1, 8760)
+        && (!('logo' in request.resource.data) || logoOk(request.resource.data.logo))
+        && (!('catalogUrl' in request.resource.data)
+          || request.resource.data.catalogUrl == ''
+          || request.resource.data.catalogUrl.matches('^https://[^\\s]{1,500}$'));
+      allow delete: if can('configuracoes');
     }
-    // Configurações internas e marcador de primeiro administrador
+
+    // ---------- configurações internas e bootstrap ----------
     match /configuracoes/{doc} {
-      allow read: if isOp();
-      allow write: if can('configuracoes');
+      allow read: if can('configuracoes') || can('caixa');
+      allow create, update: if doc == 'sistema' && can('configuracoes')
+        && request.resource.data.keys().hasOnly(['barName', 'logo', 'whatsapp',
+             'address', 'pixKey', 'pixReceiver', 'pixCity', 'validityHours',
+             'printWidth', 'autoPrint', 'theme', 'firebaseAtivo',
+             'catalogUrl', 'appCheckSiteKey', 'atualizadoEm', 'atualizadoPor'])
+        && optStr(request.resource.data, 'barName', 120)
+        && optStr(request.resource.data, 'whatsapp', 30)
+        && optStr(request.resource.data, 'address', 300)
+        && optStr(request.resource.data, 'pixKey', 200)
+        && optStr(request.resource.data, 'pixReceiver', 120)
+        && optStr(request.resource.data, 'pixCity', 60)
+        && optStr(request.resource.data, 'printWidth', 4)
+        && optStr(request.resource.data, 'theme', 10)
+        && optStr(request.resource.data, 'appCheckSiteKey', 200)
+        && optStr(request.resource.data, 'atualizadoPor', 80)
+        && optBool(request.resource.data, 'autoPrint')
+        && optBool(request.resource.data, 'firebaseAtivo')
+        && optInt(request.resource.data, 'validityHours', 1, 8760)
+        && optInt(request.resource.data, 'atualizadoEm', 0, 99999999999999)
+        && (!('logo' in request.resource.data) || logoOk(request.resource.data.logo))
+        && (!('catalogUrl' in request.resource.data)
+          || request.resource.data.catalogUrl == ''
+          || request.resource.data.catalogUrl.matches('^https://[^\\s]{1,500}$'));
+      // Primeiro administrador: bootstrap nasce uma vez, com o uid dele,
+      // e nunca é alterado/apagado pela API (só no console).
+      allow create: if doc == 'bootstrap' && signedIn()
+        && !exists(/databases/$(database)/documents/configuracoes/bootstrap)
+        && request.resource.data.keys().hasOnly(['adminUid', 'createdAt'])
+        && request.resource.data.adminUid == request.auth.uid;
+      allow delete: if false;
     }
-    // Usuários: cada um lê o próprio perfil; administrador gerencia.
-    // Primeiro administrador: só enquanto não existe configuracoes/bootstrap.
+
+    // ---------- usuários ----------
     match /usuarios/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
-      // Administrador cria o perfil de um operador novo (uid dele);
-      // o primeiro administrador cria o próprio, só sem bootstrap.
-      allow create: if isAdmin()
-        || (signedIn() && request.auth.uid == uid
+      allow create: if (isAdmin()
+          || (signedIn() && request.auth.uid == uid
             && !exists(/databases/$(database)/documents/configuracoes/bootstrap)
-            && request.resource.data.cargo == 'Administrador');
-      allow update: if isAdmin();
+            && request.resource.data.cargo == 'Administrador'))
+        && usuarioOk(uid);
+      allow update: if isAdmin() && usuarioOk(uid);
       allow delete: if isAdmin() && request.auth.uid != uid;
     }
+
+    // ---------- cadastros ----------
     match /categorias/{doc} {
       allow read: if isOp();
-      allow write: if can('categorias');
+      allow create, update: if can('categorias')
+        && request.resource.data.keys().hasOnly(['id', 'name', 'icon', 'prep',
+             'active', 'sort', 'atualizadoEm', 'atualizadoPor'])
+        && request.resource.data.get('id', doc) == doc
+        && isStr(request.resource.data.name, 120)
+        && request.resource.data.name.size() > 0
+        && optStr(request.resource.data, 'icon', 30)
+        && optStr(request.resource.data, 'atualizadoPor', 80)
+        && optBool(request.resource.data, 'prep')
+        && optBool(request.resource.data, 'active')
+        && optInt(request.resource.data, 'sort', -1000, 100000)
+        && optInt(request.resource.data, 'atualizadoEm', 0, 99999999999999);
+      allow delete: if can('categorias');
     }
     match /bebidas/{doc} {
       allow read: if isOp();
-      allow write: if can('bebidas') || can('estoque') || can('caixa') || can('pedidos');
+      // Cadastro completo (preço/foto/custo): só quem pode bebidas.
+      allow create, update: if can('bebidas') && bebidaOk(doc);
+      // Estoque: só o campo stock. Caixa/estoque movimentam; quem só tem
+      // pedidos (barman) no máximo baixa estoque na confirmação, nunca
+      // aumenta nem mexe em preço.
+      allow update: if request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['stock', 'atualizadoEm', 'atualizadoPor'])
+        && request.resource.data.stock is int
+        && request.resource.data.stock >= 0
+        && request.resource.data.stock <= 1000000
+        && (can('estoque') || can('caixa')
+          || (can('pedidos')
+            && request.resource.data.stock <= resource.data.stock
+            && resource.data.stock - request.resource.data.stock <= 999));
+      allow delete: if can('bebidas');
     }
-    // Clientes: público pode se cadastrar; leitura/gestão só operador.
+
+    // ---------- clientes ----------
     match /clientes/{doc} {
-      allow create: if request.resource.data.nome is string
-        && request.resource.data.nome.size() > 0
-        && request.resource.data.nome.size() <= 120;
-      allow read: if can('clientes') || can('caixa') || can('pedidos');
-      allow update, delete: if can('clientes');
+      allow read: if can('clientes') || can('caixa');
+      // Público se cadastra ao comprar; operador também cria. Campos
+      // fechados e bloqueado nasce desligado.
+      allow create: if clienteOk(doc)
+        && request.resource.data.get('blocked', false) == false;
+      allow update: if can('clientes') && clienteOk(doc);
+      allow delete: if can('clientes');
     }
-    // Pedidos/carteiras: id do documento = token forte da carteira.
-    // Público cria aguardando pagamento, lê pelo token (get) e marca
-    // 'já paguei'. Confirmar, cancelar e baixar fichas: só operador.
+
+    // ---------- pedidos / carteiras ----------
     match /pedidos/{token} {
       allow get: if true;
       allow list: if isOp();
-      allow create: if request.resource.data.status in ['aguardando', 'aguardando_conferencia']
-        && request.resource.data.total is number
-        && request.resource.data.total > 0
-        && request.resource.data.itens is list
-        && request.resource.data.itens.size() > 0
-        && request.resource.data.itens.size() <= 50;
-      allow update: if can('pedidos') || can('caixa') || can('barman')
-        || (resource.data.status == 'aguardando'
-            && request.resource.data.status == 'aguardando_conferencia'
-            && request.resource.data.diff(resource.data).affectedKeys()
-                 .hasOnly(['status', 'atualizadoEm']));
+      allow create: if pedidoCreateOk(token)
+        || (isAdmin() && pedidoAdminOk(token));
+      allow update: if pedidoUpdateOk(token);
       allow delete: if isAdmin();
     }
+    // ---------- resgates e movimentações ----------
     match /resgates/{doc} {
-      allow read: if isOp();
-      allow create: if can('barman') || can('pedidos');
+      allow read: if can('barman') || can('resgates') || can('caixa')
+        || can('pedidos') || can('relatorios');
+      allow create: if (can('barman') || can('pedidos') || can('caixa'))
+        && request.resource.data.keys().hasOnly(['id', 'orderId', 'orderCode',
+             'clientName', 'items', 'operator', 'createdAt', 'key', 'type'])
+        && request.resource.data.get('id', doc) == doc
+        && request.resource.data.items is list
+        && request.resource.data.items.size() >= 1
+        && request.resource.data.items.size() <= 20
+        && optStr(request.resource.data, 'orderId', 64)
+        && optStr(request.resource.data, 'orderCode', 12)
+        && optStr(request.resource.data, 'clientName', 120)
+        && optStr(request.resource.data, 'operator', 80)
+        && optStr(request.resource.data, 'key', 80)
+        && (!('type' in request.resource.data)
+          || request.resource.data.type == 'estorno')
+        && optInt(request.resource.data, 'createdAt', 0, 99999999999999);
       allow update, delete: if isAdmin();
     }
     match /movimentacoes/{doc} {
-      allow read: if isOp();
-      allow create: if can('estoque') || can('caixa') || can('pedidos');
+      allow read: if can('estoque') || can('caixa') || can('relatorios');
+      allow create: if (can('estoque') || can('caixa'))
+        && request.resource.data.keys().hasOnly(['id', 'drinkId', 'drinkName',
+             'type', 'qty', 'reason', 'operator', 'createdAt', 'balanceAfter'])
+        && request.resource.data.get('id', doc) == doc
+        && request.resource.data.type in ['entrada', 'saida', 'ajuste']
+        && request.resource.data.qty is int
+        && request.resource.data.qty != 0
+        && request.resource.data.qty >= -1000000
+        && request.resource.data.qty <= 1000000
+        && optStr(request.resource.data, 'drinkId', 64)
+        && optStr(request.resource.data, 'drinkName', 120)
+        && optStr(request.resource.data, 'reason', 200)
+        && optStr(request.resource.data, 'operator', 80)
+        && optInt(request.resource.data, 'createdAt', 0, 99999999999999)
+        && optInt(request.resource.data, 'balanceAfter', 0, 1000000);
       allow update, delete: if isAdmin();
     }
   }

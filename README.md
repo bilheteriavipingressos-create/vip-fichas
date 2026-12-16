@@ -1,4 +1,4 @@
-# VIP Fichas 1.14
+# VIP Fichas 1.15
 
 Sistema de venda de fichas virtuais de cerveja e outras bebidas para bar
 com bastante movimento. O cliente entra no catálogo, coloca as fichas no
@@ -13,7 +13,29 @@ baixar o saldo (retirada parcial permitida).
 | `index.html` | Sistema completo (Painel, Catálogo, Caixa, Barman, Bebidas, Categorias, Estoque, Clientes, Pedidos/Carteiras, Resgates, Relatórios, Usuários, Configurações). Pronto para GitHub Pages. |
 | `catalogo.html` | Catálogo público do cliente (mesma base, modo cliente: sem Admin/Barman). Publicado em https://bilheteriavipingressos-create.github.io/vip-fichas/catalogo.html (sistema em https://bilheteriavipingressos-create.github.io/vip-fichas/) |
 | `firestore.rules` | Regras de segurança do Firestore (também copiáveis em Configurações → Banco de dados Firestore). |
-| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.14 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
+| `../vip-fichas-apk/VIPFichas.apk` | App Android 1.15 (`br.com.vipfichas.app`), WebView com o sistema embutido nos assets e permissão de câmera para o QR do barman. |
+
+## Segurança (1.15 — auditoria de 16/12/2026)
+
+- Pedido público não executa código na tela do caixa (escape em todo
+  `onclick`/atributo) e não nasce com preço/saldo adulterado: na
+  confirmação do Pix, preço, quantidade, total e saldo são recalculados
+  a partir do cadastro de bebidas e divergência bloqueia com mensagem.
+- Regras do Firestore por transição/campo (confirmar, cancelar, renovar,
+  baixar/fila), campos fechados, token = id em formato fechado e preço
+  conferido contra `bebidas` na criação. **As regras novas só valem
+  depois de republicadas no console** (Configurações → Copiar regras →
+  Firestore Database → Regras → Publicar). O app novo funciona com as
+  regras antigas e o app antigo continua vendendo/baixando com as novas.
+- Sincronização pontual: só sobe o documento que mudou neste aparelho
+  (nada de reenviar todos os pedidos/bebidas do cache).
+- CSP por meta + SRI nos CDNs, foto só `https://`/`data:image`, backup
+  sem senha/token/CPF, CPF não é mais coletado, sessão expira (nuvem
+  7 dias, local 12 h), logout limpa o cache de pedidos/clientes e o
+  Android usa `allowBackup=false` com WebView restrita ao próprio app.
+- App Check, backup automático (PITR) e alertas de cota são passos do
+  dono no console Firebase (instruções em Configurações → Segurança);
+  o código do App Check vem desligado, sem fiscalização.
 
 ## Como funciona
 
@@ -280,5 +302,8 @@ repositório, em arquivo local protegido).
   Authentication e-mail/senha ativo, domínio autorizado, regras
   publicadas, administrador criado e dados migrados (catálogo público
   lendo do Firestore). Câmera física só no aparelho.
+- Versão 1.15 (segurança): republicar as regras novas no console
+  Firebase é o passo que falta para as travas valerem no banco; depois
+  testar no aparelho login, venda Pix, câmera do barman e fila.
 - Próxima fase sugerida: Pix dinâmico com confirmação automática via
   provedor + webhook, para a ficha liberar sozinha em bar lotado.

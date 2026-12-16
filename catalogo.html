@@ -6,16 +6,27 @@
 <title>VIP Fichas — catálogo de bebidas</title>
 <script>window.VIP_CATALOGO=true;</script>
 <meta name="description" content="VIP Fichas: compre fichas de bebidas pelo Pix e retire no balcão com QR Code.">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<!-- CSP (1.15): GitHub Pages não permite headers próprios, então vai por meta.
+     script-src ainda precisa de 'unsafe-inline' (handlers inline do sistema);
+     mesmo assim bloqueia script externo injetado, object/embed e base trocada.
+     connect-src cobre Firestore/Auth/App Check; img https+data (foto da bebida
+     e QR); frame só o iframe de autenticação do Firebase. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://unpkg.com https://www.gstatic.com https://www.google.com https://www.gstatic.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' blob: data: https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://www.google.com; frame-src https://*.firebaseapp.com https://www.google.com https://recaptcha.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f26a0a'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M16 16h26v34H16z'/%3E%3Cpath d='M42 24h4a8 8 0 0 1 0 16h-4'/%3E%3Cpath d='M24 24v16M34 24v16'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" integrity="sha384-AQ3POAMqIhwS81FrUH95ekxqBZHeP5tG2JfEL3+7GuTtfRLWnrRh32UxwzM+//A9" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" integrity="sha384-qn4Jh88HhJA8dplNQyGjOh9OGI4izVhrfj/qIFgaKcdgOE06pXqIKGlsCILZcLAC" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" integrity="sha384-TnlRYaR4JYz/lpaGuaiU61PjNberSA4vjLjtF+oRC/IkohkJqnWxw5EmDSOt1vA1" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js" integrity="sha384-E3vxFxXu8FhW5kvqdQJ5Yf8ugrV7iCJP8jgnItRH2Rk8Q08cJzJGTi/oMC3FEp3j" crossorigin="anonymous"></script>
 <style>
-/* VIP Fichas 1.14 — correção da venda no Caixa (pedido gravado na
+/* VIP Fichas 1.15 — correções de segurança da auditoria de 16/12/2026:
+   XSS via pedido público, preço/saldo conferidos na confirmação,
+   sincronização pontual, regras por transição, CSP/SRI e WebView
+   restrita. 1.14 — correção da venda no Caixa (pedido gravado na
    nuvem antes de confirmar; sem corrida com o sync em lote). 1.13:
    acesso rápido no rodapé do celular e foto da
    bebida (da base de dados) em pedidos, saídas e demais listas.
@@ -275,18 +286,18 @@ img.thumb{border:1px solid var(--line)}
 <div id="toast" role="status"></div>
 <script>
 "use strict";
-/* VIP Fichas 1.12 — fichas virtuais de bebidas: catálogo do cliente,
+/* VIP Fichas 1.15 — fichas virtuais de bebidas: catálogo do cliente,
    Pix por QR Code na tela, QR carteira com saldo, barman, caixa e
    backend completo. Firebase do projeto vipfichas-990f4 já embutido
    como padrão (configuração pública, não é senha): sistema e catálogo
    abrem ligados a ele. Se banco/Auth/regras ainda não estiverem
    prontos no console, o sistema orienta os passos e mantém o modo
    local de teste acessível, sem prender o operador fora. */
-var VIP_VERSION="1.14";
+var VIP_VERSION="1.15";
 var DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyByYvO4Zuao_GTEPoAWpWZE83Ji1FQPDEA",authDomain:"vipfichas-990f4.firebaseapp.com",projectId:"vipfichas-990f4",storageBucket:"vipfichas-990f4.firebasestorage.app",messagingSenderId:"551415446693",appId:"1:551415446693:web:5a001557b6a9426122a14c"};
 var DEFAULT_FIREBASE_CONFIG_TEXT=JSON.stringify(DEFAULT_FIREBASE_CONFIG,null,2);
 var DEFAULT_CATALOG_URL="https://bilheteriavipingressos-create.github.io/vip-fichas/index.html";
-var LS_KEY="vipfichas_v1",LS_SESSION="vipfichas_session",LS_CART="vipfichas_cart",LS_WALLET="vipfichas_wallet";
+var LS_KEY="vipfichas_v1",LS_SESSION="vipfichas_session",LS_CART="vipfichas_cart",LS_WALLET="vipfichas_wallet",LS_SESSION_AT="vipfichas_session_at",LS_CLOUD_AT="vipfichas_cloud_login_at";
 var IS_CATALOG=!!(typeof window!=="undefined"&&window.VIP_CATALOGO);
 var MODULES=[["painel","Painel"],["caixa","Caixa"],["barman","Barman"],["pedidos","Pedidos"],["cliente","Catálogo"],["bebidas","Bebidas"],["categorias","Categorias"],["estoque","Estoque"],["clientes","Clientes"],["resgates","Resgates"],["relatorios","Relatórios"],["usuarios","Usuários"],["configuracoes","Configurações"]];
 var NAV_GROUPS={painel:"Dia a dia",caixa:"Dia a dia",barman:"Dia a dia",pedidos:"Dia a dia",cliente:"Dia a dia",bebidas:"Cadastros",categorias:"Cadastros",estoque:"Cadastros",clientes:"Cadastros",resgates:"Gestão",relatorios:"Gestão",usuarios:"Gestão",configuracoes:"Gestão"};
@@ -475,7 +486,8 @@ function drinkForItem(i){
 function drinkThumb(i,size){
   var d=drinkForItem(i),name=(i&&(i.name||i.drinkName))||(d&&d.name)||"Bebida";
   var cls="thumb"+(size?" "+size:"");
-  if(d&&d.photo)return '<img class="'+cls+'" src="'+esc(d.photo)+'" alt="Foto de '+esc(name)+'" loading="lazy">';
+  var foto=d?safeImgUrl(d.photo):"";
+  if(foto)return '<img class="'+cls+'" src="'+esc(foto)+'" alt="Foto de '+esc(name)+'" loading="lazy" referrerpolicy="no-referrer">';
   return '<span class="'+cls+'" aria-hidden="true">'+(d?drinkIcon(d):icon(iconNameFor(name)))+'</span>';
 }
 /* Linha de item com foto + nome + quantidade/saldo em destaque. */
@@ -491,7 +503,7 @@ function itemLineHtml(i,opts){
 }
 var DRINK_ICON_OPTIONS=[["cerveja","Cerveja"],["drink","Drink"],["destilado","Destilado"],["copo","Copo / sem álcool"],["balde","Balde / combo"],["agua","Água"],["limao","Caipirinha / limão"]];
 function iconOptions(selected){
-  return DRINK_ICON_OPTIONS.map(function(o){return '<option value="'+o[0]+'" '+(o[0]===selected?"selected":"")+">"+o[1]+"</option>"}).join("");
+  return DRINK_ICON_OPTIONS.map(function(o){return '<option value="'+esc(o[0])+'" '+(o[0]===selected?"selected":"")+">"+o[1]+"</option>"}).join("");
 }
 function openHelp(){
   openModal(modalHead("Como usar")
@@ -518,6 +530,19 @@ function openHelp(){
 /* ---------- utilidades ---------- */
 function $(id){return typeof document!=="undefined"?document.getElementById(id):null}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+/* Valor vindo do banco dentro de onclick="fn(...)": JSON.stringify gera a
+   string JS com aspas e esc() protege o atributo HTML. Token/id forjado com
+   aspas, barra ou </script> vira texto comum, nunca código (achado 1). */
+function jsq(v){return esc(JSON.stringify(String(v==null?"":v)))}
+/* Foto/logo só entra se for data:image (foto comprimida no aparelho) ou
+   https:// sem espaços/aspas. http://, javascript: e data:text/html vindos
+   do banco são descartados e cai no ícone SVG. */
+function safeImgUrl(u){
+  u=String(u||"").trim();
+  if(/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(u))return u;
+  if(/^https:\/\/[^\s"'<>]+$/.test(u)&&u.length<=2000)return u;
+  return "";
+}
 function uid(p){var a=new Uint8Array(16);if(typeof crypto!=="undefined"&&crypto.getRandomValues)crypto.getRandomValues(a);else for(var i=0;i<16;i++)a[i]=Math.floor(Math.random()*256);return (p||"")+Array.prototype.map.call(a,function(b){return("0"+b.toString(16)).slice(-2)}).join("")}
 function code6(){var a=new Uint32Array(1);if(typeof crypto!=="undefined"&&crypto.getRandomValues)crypto.getRandomValues(a);else a[0]=Math.floor(Math.random()*1e9);return String(100000+(a[0]%900000))}
 function money(v){return "R$ "+Number(v||0).toFixed(2).replace(".",",")}
@@ -596,7 +621,7 @@ function seedState(){
     ["Balde com 5 Cervejas","cat5","5 long necks no balde com gelo",45,0,30,6,"balde"]
   ].map(function(d,i){return{id:"beb"+(i+1),name:d[0],categoryId:d[1],description:d[2],price:d[3],cost:d[4],stock:d[5],minStock:d[6],icon:d[7],prep:(d[1]==="cat2"||d[1]==="cat3"),photo:"",active:true,sort:i}});
   return{
-    config:{barName:"Meu Bar",logo:"",whatsapp:"",address:"",pixKey:"protech.eletricabv@gmail.com",pixReceiver:"MEU BAR",pixCity:"BRASIL",validityHours:24,printWidth:"80",autoPrint:false,theme:"dark",firebaseConfig:DEFAULT_FIREBASE_CONFIG_TEXT,firebaseAtivo:true,catalogUrl:DEFAULT_CATALOG_URL},
+    config:{barName:"Meu Bar",logo:"",whatsapp:"",address:"",pixKey:"protech.eletricabv@gmail.com",pixReceiver:"MEU BAR",pixCity:"BRASIL",validityHours:24,printWidth:"80",autoPrint:false,theme:"dark",appCheckSiteKey:"",firebaseConfig:DEFAULT_FIREBASE_CONFIG_TEXT,firebaseAtivo:true,catalogUrl:DEFAULT_CATALOG_URL},
     categories:cats,drinks:drinks,clients:[],orders:[],redemptions:[],movements:[],users:[]
   };
 }
@@ -643,100 +668,506 @@ function pickFastItem(o){
 /* ---------- regras Firestore (mesmo texto do firestore.rules) ---------- */
 var FIRESTORE_RULES=[
 "rules_version = '2';",
-"// VIP Fichas — regras de segurança do Firestore",
-"// Catálogo público: só lê catalogoPublico/configPublica, cria cliente e",
+"// VIP Fichas 1.15 — regras de segurança do Firestore",
+"// Correções da auditoria de 16/12/2026 (achados 1, 2 e 8):",
+"// - pedido público com campos fechados, token = id em formato fechado,",
+"//   preço conferido contra bebidas (primeiros itens, limite de get() das",
+"//   regras) e total recalculado; a confirmação no caixa recalcula TODOS",
+"//   os itens e bloqueia divergência e saldo já baixado;",
+"// - operador só faz a transição do seu cargo (confirmar, cancelar,",
+"//   renovar, baixar/fila): ninguém reescreve preço, total, cliente ou",
+"//   quantidade de um pedido pela API;",
+"// - barman não escreve em bebidas; estoque só muda o campo stock;",
+"// - leitura de clientes/configurações/movimentações só de quem precisa.",
+"// Compatibilidade: o app antigo (1.14) continua vendendo/baixando com",
+"// estas regras; o app novo funciona com as regras antigas até republicar.",
+"// Catálogo público: lê catalogoPublico/configPublica, cria cliente e",
 "// pedido aguardando pagamento e lê a própria carteira pelo token (get,",
-"// sem listagem). Operador autenticado com permissão faz o resto.",
+"// sem listagem).",
 "service cloud.firestore {",
 "  match /databases/{database}/documents {",
-"    function signedIn() { return request.auth != null; }",
 "    function profile() {",
 "      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;",
 "    }",
+"    function isAdmin() { return isOp() && profile().get('cargo', '') == 'Administrador'; }",
+"    function isStr(v, max) { return v is string && v.size() <= max; }",
+"    function optBool(d, k) { return !(k in d) || d[k] is bool; }",
+"    function photoOk(v) {",
+"      return v is string && v.size() <= 400000",
+"        && (v == ''",
+"          || v.matches('^https://[^\\\\s]{1,2000}$')",
+"          || v.matches('^data:image/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$'));",
+"    }",
+"",
+"    // ---------- itens de pedido ----------",
+"    // Preço do item contra o cadastro. Bebida ainda não migrada não trava",
+"    // a venda: quem bloqueia bebida inexistente é a confirmação no caixa.",
+"    function itensSchemaOk(itens) {",
+"      return itens is list && itens.size() >= 1 && itens.size() <= 50",
+"        && itemOk(itens[0])",
+"        && (itens.size() < 2 || itemOk(itens[1]))",
+"        && (itens.size() < 3 || itemOk(itens[2]))",
+"        && (itens.size() < 4 || itemOk(itens[3]))",
+"        && (itens.size() < 5 || itemOk(itens[4]))",
+"        && (itens.size() < 6 || itemOk(itens[5]))",
+"        && (itens.size() < 7 || itemOk(itens[6]))",
+"        && (itens.size() < 8 || itemOk(itens[7]))",
+"        && (itens.size() < 9 || itemOk(itens[8]))",
+"        && (itens.size() < 10 || itemOk(itens[9]))",
+"        && (itens.size() < 11 || itemOk(itens[10]))",
+"        && (itens.size() < 12 || itemOk(itens[11]))",
+"        && (itens.size() < 13 || itemOk(itens[12]))",
+"        && (itens.size() < 14 || itemOk(itens[13]))",
+"        && (itens.size() < 15 || itemOk(itens[14]))",
+"        && (itens.size() < 16 || itemOk(itens[15]))",
+"        && (itens.size() < 17 || itemOk(itens[16]))",
+"        && (itens.size() < 18 || itemOk(itens[17]))",
+"        && (itens.size() < 19 || itemOk(itens[18]))",
+"        && (itens.size() < 20 || itemOk(itens[19]));",
+"    }",
+"    function itensZerados(itens) {",
+"      return itens is list && itens.size() >= 1",
+"        && itens[0].redeemed == 0",
+"        && (itens.size() < 2 || itens[1].redeemed == 0)",
+"        && (itens.size() < 3 || itens[2].redeemed == 0)",
+"        && (itens.size() < 4 || itens[3].redeemed == 0)",
+"        && (itens.size() < 5 || itens[4].redeemed == 0)",
+"        && (itens.size() < 6 || itens[5].redeemed == 0)",
+"        && (itens.size() < 7 || itens[6].redeemed == 0)",
+"        && (itens.size() < 8 || itens[7].redeemed == 0)",
+"        && (itens.size() < 9 || itens[8].redeemed == 0)",
+"        && (itens.size() < 10 || itens[9].redeemed == 0)",
+"        && (itens.size() < 11 || itens[10].redeemed == 0)",
+"        && (itens.size() < 12 || itens[11].redeemed == 0)",
+"        && (itens.size() < 13 || itens[12].redeemed == 0)",
+"        && (itens.size() < 14 || itens[13].redeemed == 0)",
+"        && (itens.size() < 15 || itens[14].redeemed == 0)",
+"        && (itens.size() < 16 || itens[15].redeemed == 0)",
+"        && (itens.size() < 17 || itens[16].redeemed == 0)",
+"        && (itens.size() < 18 || itens[17].redeemed == 0)",
+"        && (itens.size() < 19 || itens[18].redeemed == 0)",
+"        && (itens.size() < 20 || itens[19].redeemed == 0);",
+"    }",
+"    function itemUpdateOk(oldI, newI, allowDecrease) {",
+"      return newI is map",
+"        && newI.drinkId == oldI.drinkId",
+"        && newI.qty == oldI.qty",
+"        && newI.price == oldI.price",
+"        && newI.name == oldI.name",
+"        && newI.redeemed is int && newI.redeemed >= 0",
+"        && newI.redeemed <= newI.qty",
+"        && (allowDecrease || newI.redeemed >= oldI.redeemed);",
+"    }",
+"",
+"    function signedIn() { return request.auth != null; }",
 "    function isOp() {",
 "      return signedIn()",
 "        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))",
 "        && profile().get('ativo', true) == true;",
 "    }",
-"    function isAdmin() { return isOp() && profile().get('cargo', '') == 'Administrador'; }",
 "    function can(mod) {",
 "      return isAdmin() || (isOp() && profile().get('permissoes', {}).get(mod, false) == true);",
 "    }",
-"    // Catálogo público (sem custo e sem estoque exato)",
+"    function optStr(d, k, max) { return !(k in d) || isStr(d[k], max); }",
+"    function optInt(d, k, min, max) {",
+"      return !(k in d) || (d[k] is int && d[k] >= min && d[k] <= max);",
+"    }",
+"    function logoOk(v) {",
+"      return v is string && v.size() <= 900000",
+"        && (v == ''",
+"          || v.matches('^https://[^\\\\s]{1,2000}$')",
+"          || v.matches('^data:image/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$'));",
+"    }",
+"    function itemOk(i) {",
+"      return i is map",
+"        && i.keys().hasOnly(['drinkId', 'name', 'price', 'qty', 'redeemed', 'prep'])",
+"        && i.keys().hasAll(['drinkId', 'name', 'price', 'qty', 'redeemed'])",
+"        && i.drinkId is string && i.drinkId.matches('^[A-Za-z0-9_-]{1,64}$')",
+"        && isStr(i.name, 120) && i.name.size() > 0",
+"        && i.price is number && i.price > 0 && i.price <= 100000",
+"        && i.qty is int && i.qty >= 1 && i.qty <= 999",
+"        && i.redeemed is int && i.redeemed == 0",
+"        && optBool(i, 'prep');",
+"    }",
+"    function itemPriceOk(i) {",
+"      return !exists(/databases/$(database)/documents/bebidas/$(i.drinkId))",
+"        || get(/databases/$(database)/documents/bebidas/$(i.drinkId)).data.get('price', -1) == i.price;",
+"    }",
+"    function itensPrecoOk(itens) {",
+"      return itens is list && itens.size() >= 1",
+"        && itemPriceOk(itens[0])",
+"        && (itens.size() < 2 || itemPriceOk(itens[1]))",
+"        && (itens.size() < 3 || itemPriceOk(itens[2]))",
+"        && (itens.size() < 4 || itemPriceOk(itens[3]))",
+"        && (itens.size() < 5 || itemPriceOk(itens[4]));",
+"    }",
+"    function totalOk(d) {",
+"      return d.total is number && d.total > 0 && d.total <= 1000000",
+"        && (d.itens.size() > 5",
+"          || math.abs(d.total - (d.itens[0].price * d.itens[0].qty + (d.itens.size() > 1 ? d.itens[1].price * d.itens[1].qty : 0) + (d.itens.size() > 2 ? d.itens[2].price * d.itens[2].qty : 0) + (d.itens.size() > 3 ? d.itens[3].price * d.itens[3].qty : 0) + (d.itens.size() > 4 ? d.itens[4].price * d.itens[4].qty : 0))) < 0.011);",
+"    }",
+"    function itensUpdateOk(oldItens, newItens, allowDecrease) {",
+"      return oldItens is list && newItens is list",
+"        && newItens.size() == oldItens.size() && newItens.size() >= 1",
+"        && itemUpdateOk(oldItens[0], newItens[0], allowDecrease)",
+"        && (newItens.size() < 2 || itemUpdateOk(oldItens[1], newItens[1], allowDecrease))",
+"        && (newItens.size() < 3 || itemUpdateOk(oldItens[2], newItens[2], allowDecrease))",
+"        && (newItens.size() < 4 || itemUpdateOk(oldItens[3], newItens[3], allowDecrease))",
+"        && (newItens.size() < 5 || itemUpdateOk(oldItens[4], newItens[4], allowDecrease))",
+"        && (newItens.size() < 6 || itemUpdateOk(oldItens[5], newItens[5], allowDecrease))",
+"        && (newItens.size() < 7 || itemUpdateOk(oldItens[6], newItens[6], allowDecrease))",
+"        && (newItens.size() < 8 || itemUpdateOk(oldItens[7], newItens[7], allowDecrease))",
+"        && (newItens.size() < 9 || itemUpdateOk(oldItens[8], newItens[8], allowDecrease))",
+"        && (newItens.size() < 10 || itemUpdateOk(oldItens[9], newItens[9], allowDecrease))",
+"        && (newItens.size() < 11 || itemUpdateOk(oldItens[10], newItens[10], allowDecrease))",
+"        && (newItens.size() < 12 || itemUpdateOk(oldItens[11], newItens[11], allowDecrease))",
+"        && (newItens.size() < 13 || itemUpdateOk(oldItens[12], newItens[12], allowDecrease))",
+"        && (newItens.size() < 14 || itemUpdateOk(oldItens[13], newItens[13], allowDecrease))",
+"        && (newItens.size() < 15 || itemUpdateOk(oldItens[14], newItens[14], allowDecrease))",
+"        && (newItens.size() < 16 || itemUpdateOk(oldItens[15], newItens[15], allowDecrease))",
+"        && (newItens.size() < 17 || itemUpdateOk(oldItens[16], newItens[16], allowDecrease))",
+"        && (newItens.size() < 18 || itemUpdateOk(oldItens[17], newItens[17], allowDecrease))",
+"        && (newItens.size() < 19 || itemUpdateOk(oldItens[18], newItens[18], allowDecrease))",
+"        && (newItens.size() < 20 || itemUpdateOk(oldItens[19], newItens[19], allowDecrease));",
+"    }",
+"    function usuarioOk(uid) {",
+"      let d = request.resource.data;",
+"      return d.keys().hasOnly(['id', 'uid', 'nome', 'name', 'email', 'whatsapp',",
+"               'cargo', 'role', 'ativo', 'active', 'permissoes', 'perms',",
+"               'createdAt', 'atualizadoEm'])",
+"        && d.get('uid', uid) == uid",
+"        && d.cargo in ['Administrador', 'Caixa', 'Barman']",
+"        && optStr(d, 'id', 64) && optStr(d, 'nome', 120) && optStr(d, 'name', 120)",
+"        && optStr(d, 'email', 120) && optStr(d, 'whatsapp', 30)",
+"        && optStr(d, 'role', 20)",
+"        && optBool(d, 'ativo') && optBool(d, 'active')",
+"        && (!('permissoes' in d) || d.permissoes is map)",
+"        && (!('perms' in d) || (d.perms is list && d.perms.size() <= 20))",
+"        && optInt(d, 'createdAt', 0, 99999999999999)",
+"        && optInt(d, 'atualizadoEm', 0, 99999999999999);",
+"    }",
+"    function bebidaOk(doc) {",
+"      let d = request.resource.data;",
+"      return d.keys().hasOnly(['id', 'name', 'categoryId', 'description',",
+"               'price', 'cost', 'stock', 'minStock', 'icon', 'prep', 'photo',",
+"               'active', 'sort', 'atualizadoEm', 'atualizadoPor'])",
+"        && d.get('id', doc) == doc",
+"        && isStr(d.name, 120) && d.name.size() > 0",
+"        && d.price is number && d.price > 0 && d.price <= 100000",
+"        && d.stock is int && d.stock >= 0 && d.stock <= 1000000",
+"        && optStr(d, 'categoryId', 64) && optStr(d, 'description', 500)",
+"        && optStr(d, 'icon', 30) && optStr(d, 'atualizadoPor', 80)",
+"        && (!('cost' in d) || (d.cost is number && d.cost >= 0 && d.cost <= 100000))",
+"        && optInt(d, 'minStock', 0, 1000000)",
+"        && optInt(d, 'sort', -1000, 100000)",
+"        && optInt(d, 'atualizadoEm', 0, 99999999999999)",
+"        && optBool(d, 'prep') && optBool(d, 'active')",
+"        && (!('photo' in d) || photoOk(d.photo));",
+"    }",
+"    function clienteOk(doc) {",
+"      let d = request.resource.data;",
+"      return d.keys().hasOnly(['id', 'name', 'nome', 'whatsapp', 'cpf',",
+"               'email', 'blocked', 'notes', 'createdAt', 'atualizadoEm',",
+"               'atualizadoPor'])",
+"        && d.get('id', doc) == doc",
+"        && doc.matches('^[A-Za-z0-9_-]{4,64}$')",
+"        && isStr(d.get('nome', d.get('name', '')), 120)",
+"        && d.get('nome', d.get('name', '')).size() > 0",
+"        && optStr(d, 'name', 120) && optStr(d, 'nome', 120)",
+"        && optStr(d, 'whatsapp', 30) && optStr(d, 'cpf', 20)",
+"        && optStr(d, 'email', 120) && optStr(d, 'notes', 500)",
+"        && optStr(d, 'atualizadoPor', 80)",
+"        && optBool(d, 'blocked')",
+"        && optInt(d, 'createdAt', 0, 99999999999999)",
+"        && optInt(d, 'atualizadoEm', 0, 99999999999999);",
+"    }",
+"    function pedidoCreateOk(token) {",
+"      let d = request.resource.data;",
+"      return d.keys().hasOnly(['id', 'token', 'code', 'clientId', 'clientName',",
+"               'whatsapp', 'cpf', 'table', 'items', 'itens', 'total',",
+"               'payment', 'status', 'source', 'operator', 'createdAt',",
+"               'paidAt', 'expiresAt', 'redeemKeys', 'confirmKey',",
+"               'pixPayload', 'prepQueue', 'atualizadoEm', 'atualizadoPor'])",
+"        && d.keys().hasAll(['id', 'token', 'code', 'clientName', 'itens',",
+"             'total', 'payment', 'status', 'source', 'createdAt', 'expiresAt'])",
+"        && token.matches('^[A-Za-z0-9_-]{16,64}$')",
+"        && d.token == token",
+"        && d.id is string && d.id.matches('^[A-Za-z0-9_-]{4,64}$')",
+"        && d.code is string && d.code.matches('^[0-9]{6}$')",
+"        && isStr(d.clientName, 120) && d.clientName.size() > 0",
+"        && d.status in ['aguardando', 'aguardando_conferencia']",
+"        && d.payment in ['pix', 'dinheiro', 'cartao']",
+"        && d.source in ['cliente', 'catalogo', 'caixa']",
+"        && itensSchemaOk(d.itens)",
+"        && itensPrecoOk(d.itens)",
+"        && totalOk(d)",
+"        && (!('items' in d) || d.items == d.itens)",
+"        && optStr(d, 'clientId', 64) && optStr(d, 'whatsapp', 30)",
+"        && optStr(d, 'cpf', 20) && optStr(d, 'table', 20)",
+"        && optStr(d, 'operator', 80) && optStr(d, 'confirmKey', 80)",
+"        && optStr(d, 'pixPayload', 500) && optStr(d, 'atualizadoPor', 80)",
+"        && d.createdAt is int && d.createdAt > 0",
+"        && d.expiresAt is int && d.expiresAt > 0",
+"        && optInt(d, 'paidAt', 0, 99999999999999)",
+"        && optInt(d, 'atualizadoEm', 0, 99999999999999)",
+"        && (!('redeemKeys' in d) || (d.redeemKeys is list && d.redeemKeys.size() == 0))",
+"        && (!('prepQueue' in d) || (d.prepQueue is list && d.prepQueue.size() == 0));",
+"    }",
+"    // Administrador migrando/restaurando pedido já pago: forma mínima.",
+"    function pedidoAdminOk(token) {",
+"      let d = request.resource.data;",
+"      return token.matches('^[A-Za-z0-9_-]{16,64}$')",
+"        && d.get('token', token) == token",
+"        && d.status in ['aguardando', 'aguardando_conferencia', 'pago',",
+"             'cancelado', 'estornado']",
+"        && d.total is number && d.total >= 0 && d.total <= 1000000",
+"        && d.itens is list && d.itens.size() >= 1 && d.itens.size() <= 50;",
+"    }",
+"",
+"    function pedidoUpdateOk(token) {",
+"      let old = resource.data;",
+"      let d = request.resource.data;",
+"      let changed = d.diff(old).affectedKeys();",
+"      let oldItens = old.get('itens', old.get('items', []));",
+"      let newItens = d.get('itens', d.get('items', []));",
+"      let keysGrew = d.get('redeemKeys', []).size() > old.get('redeemKeys', []).size();",
+"      return",
+"        // Cliente marca \"já paguei\": só status + carimbo.",
+"        (old.status == 'aguardando'",
+"          && d.status == 'aguardando_conferencia'",
+"          && changed.hasOnly(['status', 'atualizadoEm', 'atualizadoPor']))",
+"        // Confirmar Pix (caixa/pedidos): preço e saldo conferidos de novo.",
+"        || ((can('caixa') || can('pedidos'))",
+"          && old.status in ['aguardando', 'aguardando_conferencia']",
+"          && d.status == 'pago'",
+"          && changed.hasOnly(['status', 'paidAt', 'expiresAt', 'confirmKey',",
+"               'itens', 'items', 'atualizadoEm', 'atualizadoPor'])",
+"          && itensZerados(oldItens)",
+"          && itensPrecoOk(oldItens)",
+"          && itensUpdateOk(oldItens, newItens, false))",
+"        // Cancelar/estornar (caixa/pedidos): só o status muda.",
+"        || ((can('caixa') || can('pedidos'))",
+"          && old.status in ['aguardando', 'aguardando_conferencia', 'pago']",
+"          && (d.status == 'cancelado'",
+"            || (d.status == 'estornado' && old.status == 'pago'))",
+"          && changed.hasOnly(['status', 'atualizadoEm', 'atualizadoPor']))",
+"        // Renovar validade (caixa/pedidos): só expiresAt, para o futuro.",
+"        || ((can('caixa') || can('pedidos'))",
+"          && old.status == 'pago' && d.status == 'pago'",
+"          && changed.hasOnly(['expiresAt', 'atualizadoEm', 'atualizadoPor'])",
+"          && d.expiresAt is int && d.expiresAt > request.time.toMillis())",
+"        // Baixar ficha / fila de preparo / desfazer (barman/pedidos/caixa):",
+"        // item não muda de bebida, quantidade nem preço; saldo só desce",
+"        // com chave nova de desfazer (redeemKeys crescendo).",
+"        || ((can('barman') || can('pedidos') || can('caixa'))",
+"          && old.status == 'pago' && d.status == 'pago'",
+"          && changed.hasOnly(['itens', 'items', 'prepQueue', 'redeemKeys',",
+"               'atualizadoEm', 'atualizadoPor'])",
+"          && itensUpdateOk(oldItens, newItens, keysGrew)",
+"          && d.get('prepQueue', []).size() <= 50",
+"          && d.get('redeemKeys', []).size() <= 500)",
+"        // Reenvio sem mudança de conteúdo (app antigo em lote): só carimbo.",
+"        || ((can('pedidos') || can('caixa') || can('barman'))",
+"          && d.status == old.status",
+"          && changed.hasOnly(['atualizadoEm', 'atualizadoPor']))",
+"        // Administrador corrige/migra, com forma mínima.",
+"        || (isAdmin() && pedidoAdminOk(token));",
+"    }",
+"",
+"    // ---------- catálogo público ----------",
 "    match /catalogoPublico/{doc} {",
 "      allow read: if true;",
-"      allow write: if can('bebidas');",
+"      allow create, update: if can('bebidas')",
+"        && request.resource.data.keys().hasOnly(['id', 'kind', 'name', 'categoryId',",
+"             'categoryName', 'categoryIcon', 'description', 'price', 'icon',",
+"             'prep', 'photo', 'active', 'available', 'sort'])",
+"        && isStr(request.resource.data.name, 120)",
+"        && request.resource.data.name.size() > 0",
+"        && optStr(request.resource.data, 'id', 64)",
+"        && optStr(request.resource.data, 'kind', 20)",
+"        && optStr(request.resource.data, 'categoryId', 64)",
+"        && optStr(request.resource.data, 'categoryName', 120)",
+"        && optStr(request.resource.data, 'categoryIcon', 30)",
+"        && optStr(request.resource.data, 'description', 500)",
+"        && optStr(request.resource.data, 'icon', 30)",
+"        && optBool(request.resource.data, 'prep')",
+"        && optBool(request.resource.data, 'active')",
+"        && optBool(request.resource.data, 'available')",
+"        && optInt(request.resource.data, 'sort', -1000, 100000)",
+"        && (!('photo' in request.resource.data) || photoOk(request.resource.data.photo))",
+"        && (request.resource.data.get('kind', '') == 'categoria'",
+"          || (request.resource.data.price is number",
+"            && request.resource.data.price > 0",
+"            && request.resource.data.price <= 100000));",
+"      allow delete: if can('bebidas');",
 "    }",
 "    match /configPublica/{doc} {",
 "      allow read: if true;",
-"      allow write: if can('configuracoes');",
+"      allow create, update: if can('configuracoes')",
+"        && request.resource.data.keys().hasOnly(['barName', 'logo', 'whatsapp',",
+"             'address', 'pixKey', 'pixReceiver', 'pixCity', 'validityHours',",
+"             'catalogUrl'])",
+"        && optStr(request.resource.data, 'barName', 120)",
+"        && optStr(request.resource.data, 'whatsapp', 30)",
+"        && optStr(request.resource.data, 'address', 300)",
+"        && optStr(request.resource.data, 'pixKey', 200)",
+"        && optStr(request.resource.data, 'pixReceiver', 120)",
+"        && optStr(request.resource.data, 'pixCity', 60)",
+"        && optInt(request.resource.data, 'validityHours', 1, 8760)",
+"        && (!('logo' in request.resource.data) || logoOk(request.resource.data.logo))",
+"        && (!('catalogUrl' in request.resource.data)",
+"          || request.resource.data.catalogUrl == ''",
+"          || request.resource.data.catalogUrl.matches('^https://[^\\\\s]{1,500}$'));",
+"      allow delete: if can('configuracoes');",
 "    }",
-"    // Configurações internas e marcador de primeiro administrador",
+"",
+"    // ---------- configurações internas e bootstrap ----------",
 "    match /configuracoes/{doc} {",
-"      allow read: if isOp();",
-"      allow write: if can('configuracoes');",
+"      allow read: if can('configuracoes') || can('caixa');",
+"      allow create, update: if doc == 'sistema' && can('configuracoes')",
+"        && request.resource.data.keys().hasOnly(['barName', 'logo', 'whatsapp',",
+"             'address', 'pixKey', 'pixReceiver', 'pixCity', 'validityHours',",
+"             'printWidth', 'autoPrint', 'theme', 'firebaseAtivo',",
+"             'catalogUrl', 'appCheckSiteKey', 'atualizadoEm', 'atualizadoPor'])",
+"        && optStr(request.resource.data, 'barName', 120)",
+"        && optStr(request.resource.data, 'whatsapp', 30)",
+"        && optStr(request.resource.data, 'address', 300)",
+"        && optStr(request.resource.data, 'pixKey', 200)",
+"        && optStr(request.resource.data, 'pixReceiver', 120)",
+"        && optStr(request.resource.data, 'pixCity', 60)",
+"        && optStr(request.resource.data, 'printWidth', 4)",
+"        && optStr(request.resource.data, 'theme', 10)",
+"        && optStr(request.resource.data, 'appCheckSiteKey', 200)",
+"        && optStr(request.resource.data, 'atualizadoPor', 80)",
+"        && optBool(request.resource.data, 'autoPrint')",
+"        && optBool(request.resource.data, 'firebaseAtivo')",
+"        && optInt(request.resource.data, 'validityHours', 1, 8760)",
+"        && optInt(request.resource.data, 'atualizadoEm', 0, 99999999999999)",
+"        && (!('logo' in request.resource.data) || logoOk(request.resource.data.logo))",
+"        && (!('catalogUrl' in request.resource.data)",
+"          || request.resource.data.catalogUrl == ''",
+"          || request.resource.data.catalogUrl.matches('^https://[^\\\\s]{1,500}$'));",
+"      // Primeiro administrador: bootstrap nasce uma vez, com o uid dele,",
+"      // e nunca é alterado/apagado pela API (só no console).",
+"      allow create: if doc == 'bootstrap' && signedIn()",
+"        && !exists(/databases/$(database)/documents/configuracoes/bootstrap)",
+"        && request.resource.data.keys().hasOnly(['adminUid', 'createdAt'])",
+"        && request.resource.data.adminUid == request.auth.uid;",
+"      allow delete: if false;",
 "    }",
-"    // Usuários: cada um lê o próprio perfil; administrador gerencia.",
-"    // Primeiro administrador: só enquanto não existe configuracoes/bootstrap.",
+"",
+"    // ---------- usuários ----------",
 "    match /usuarios/{uid} {",
 "      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());",
 "      allow list: if isAdmin();",
-"      // Administrador cria o perfil de um operador novo (uid dele);",
-"      // o primeiro administrador cria o próprio, só sem bootstrap.",
-"      allow create: if isAdmin()",
-"        || (signedIn() && request.auth.uid == uid",
+"      allow create: if (isAdmin()",
+"          || (signedIn() && request.auth.uid == uid",
 "            && !exists(/databases/$(database)/documents/configuracoes/bootstrap)",
-"            && request.resource.data.cargo == 'Administrador');",
-"      allow update: if isAdmin();",
+"            && request.resource.data.cargo == 'Administrador'))",
+"        && usuarioOk(uid);",
+"      allow update: if isAdmin() && usuarioOk(uid);",
 "      allow delete: if isAdmin() && request.auth.uid != uid;",
 "    }",
+"",
+"    // ---------- cadastros ----------",
 "    match /categorias/{doc} {",
 "      allow read: if isOp();",
-"      allow write: if can('categorias');",
+"      allow create, update: if can('categorias')",
+"        && request.resource.data.keys().hasOnly(['id', 'name', 'icon', 'prep',",
+"             'active', 'sort', 'atualizadoEm', 'atualizadoPor'])",
+"        && request.resource.data.get('id', doc) == doc",
+"        && isStr(request.resource.data.name, 120)",
+"        && request.resource.data.name.size() > 0",
+"        && optStr(request.resource.data, 'icon', 30)",
+"        && optStr(request.resource.data, 'atualizadoPor', 80)",
+"        && optBool(request.resource.data, 'prep')",
+"        && optBool(request.resource.data, 'active')",
+"        && optInt(request.resource.data, 'sort', -1000, 100000)",
+"        && optInt(request.resource.data, 'atualizadoEm', 0, 99999999999999);",
+"      allow delete: if can('categorias');",
 "    }",
 "    match /bebidas/{doc} {",
 "      allow read: if isOp();",
-"      allow write: if can('bebidas') || can('estoque') || can('caixa') || can('pedidos');",
+"      // Cadastro completo (preço/foto/custo): só quem pode bebidas.",
+"      allow create, update: if can('bebidas') && bebidaOk(doc);",
+"      // Estoque: só o campo stock. Caixa/estoque movimentam; quem só tem",
+"      // pedidos (barman) no máximo baixa estoque na confirmação, nunca",
+"      // aumenta nem mexe em preço.",
+"      allow update: if request.resource.data.diff(resource.data).affectedKeys()",
+"            .hasOnly(['stock', 'atualizadoEm', 'atualizadoPor'])",
+"        && request.resource.data.stock is int",
+"        && request.resource.data.stock >= 0",
+"        && request.resource.data.stock <= 1000000",
+"        && (can('estoque') || can('caixa')",
+"          || (can('pedidos')",
+"            && request.resource.data.stock <= resource.data.stock",
+"            && resource.data.stock - request.resource.data.stock <= 999));",
+"      allow delete: if can('bebidas');",
 "    }",
-"    // Clientes: público pode se cadastrar; leitura/gestão só operador.",
+"",
+"    // ---------- clientes ----------",
 "    match /clientes/{doc} {",
-"      allow create: if request.resource.data.nome is string",
-"        && request.resource.data.nome.size() > 0",
-"        && request.resource.data.nome.size() <= 120;",
-"      allow read: if can('clientes') || can('caixa') || can('pedidos');",
-"      allow update, delete: if can('clientes');",
+"      allow read: if can('clientes') || can('caixa');",
+"      // Público se cadastra ao comprar; operador também cria. Campos",
+"      // fechados e bloqueado nasce desligado.",
+"      allow create: if clienteOk(doc)",
+"        && request.resource.data.get('blocked', false) == false;",
+"      allow update: if can('clientes') && clienteOk(doc);",
+"      allow delete: if can('clientes');",
 "    }",
-"    // Pedidos/carteiras: id do documento = token forte da carteira.",
-"    // Público cria aguardando pagamento, lê pelo token (get) e marca",
-"    // 'já paguei'. Confirmar, cancelar e baixar fichas: só operador.",
+"",
+"    // ---------- pedidos / carteiras ----------",
 "    match /pedidos/{token} {",
 "      allow get: if true;",
 "      allow list: if isOp();",
-"      allow create: if request.resource.data.status in ['aguardando', 'aguardando_conferencia']",
-"        && request.resource.data.total is number",
-"        && request.resource.data.total > 0",
-"        && request.resource.data.itens is list",
-"        && request.resource.data.itens.size() > 0",
-"        && request.resource.data.itens.size() <= 50;",
-"      allow update: if can('pedidos') || can('caixa') || can('barman')",
-"        || (resource.data.status == 'aguardando'",
-"            && request.resource.data.status == 'aguardando_conferencia'",
-"            && request.resource.data.diff(resource.data).affectedKeys()",
-"                 .hasOnly(['status', 'atualizadoEm']));",
+"      allow create: if pedidoCreateOk(token)",
+"        || (isAdmin() && pedidoAdminOk(token));",
+"      allow update: if pedidoUpdateOk(token);",
 "      allow delete: if isAdmin();",
 "    }",
+"    // ---------- resgates e movimentações ----------",
 "    match /resgates/{doc} {",
-"      allow read: if isOp();",
-"      allow create: if can('barman') || can('pedidos');",
+"      allow read: if can('barman') || can('resgates') || can('caixa')",
+"        || can('pedidos') || can('relatorios');",
+"      allow create: if (can('barman') || can('pedidos') || can('caixa'))",
+"        && request.resource.data.keys().hasOnly(['id', 'orderId', 'orderCode',",
+"             'clientName', 'items', 'operator', 'createdAt', 'key', 'type'])",
+"        && request.resource.data.get('id', doc) == doc",
+"        && request.resource.data.items is list",
+"        && request.resource.data.items.size() >= 1",
+"        && request.resource.data.items.size() <= 20",
+"        && optStr(request.resource.data, 'orderId', 64)",
+"        && optStr(request.resource.data, 'orderCode', 12)",
+"        && optStr(request.resource.data, 'clientName', 120)",
+"        && optStr(request.resource.data, 'operator', 80)",
+"        && optStr(request.resource.data, 'key', 80)",
+"        && (!('type' in request.resource.data)",
+"          || request.resource.data.type == 'estorno')",
+"        && optInt(request.resource.data, 'createdAt', 0, 99999999999999);",
 "      allow update, delete: if isAdmin();",
 "    }",
 "    match /movimentacoes/{doc} {",
-"      allow read: if isOp();",
-"      allow create: if can('estoque') || can('caixa') || can('pedidos');",
+"      allow read: if can('estoque') || can('caixa') || can('relatorios');",
+"      allow create: if (can('estoque') || can('caixa'))",
+"        && request.resource.data.keys().hasOnly(['id', 'drinkId', 'drinkName',",
+"             'type', 'qty', 'reason', 'operator', 'createdAt', 'balanceAfter'])",
+"        && request.resource.data.get('id', doc) == doc",
+"        && request.resource.data.type in ['entrada', 'saida', 'ajuste']",
+"        && request.resource.data.qty is int",
+"        && request.resource.data.qty != 0",
+"        && request.resource.data.qty >= -1000000",
+"        && request.resource.data.qty <= 1000000",
+"        && optStr(request.resource.data, 'drinkId', 64)",
+"        && optStr(request.resource.data, 'drinkName', 120)",
+"        && optStr(request.resource.data, 'reason', 200)",
+"        && optStr(request.resource.data, 'operator', 80)",
+"        && optInt(request.resource.data, 'createdAt', 0, 99999999999999)",
+"        && optInt(request.resource.data, 'balanceAfter', 0, 1000000);",
 "      allow update, delete: if isAdmin();",
 "    }",
 "  }",
-"}",""].join("\n");
+"}"
+].join("\n");
 /* ---------- Firestore (opcional) ---------- */
 var fs={db:null,auth:null,user:null,profile:null,listeners:[],pushTimer:null,error:"",ready:false};
 function parseFirebaseConfig(raw){
@@ -755,10 +1186,18 @@ function initFirebase(){
   if(!cfg||typeof firebase==="undefined")return false;
   try{
     if(!firebase.apps.length)firebase.initializeApp(cfg);
+    /* App Check: código pronto, mas DESLIGADO enquanto não houver chave
+       cadastrada em Configurações e ativação no console Firebase.
+       Sem enforcement aqui: ligar a fiscalização é passo do dono no
+       console, depois de testar (senão tranca catálogo e app antigos). */
+    var appCheckKey=String(state.config.appCheckSiteKey||"").trim();
+    if(appCheckKey&&firebase.appCheck){
+      try{firebase.appCheck().activate(appCheckKey,true)}catch(e){}
+    }
     fs.db=firebase.firestore();fs.auth=firebase.auth();fs.ready=true;
     fs.auth.onAuthStateChanged(function(u){fs.user=u;if(u)loadFsProfile();else{fs.profile=null;stopFsListeners();render()}});
     return true;
-  }catch(e){fs.error=String(e&&e.message||e);return false}
+  }catch(e){fs.error="não consegui iniciar a conexão com o banco de dados — confira a internet e tente de novo";return false}
 }
 function fsProfileBlock(msg){
   fs.profile=null;fs.error=msg;stopFsListeners();
@@ -768,6 +1207,18 @@ function fsProfileBlock(msg){
 }
 function loadFsProfile(){
   if(!fs.db||!fs.user)return;
+  /* Sessão da nuvem expira em 7 dias (aparelho compartilhado do balcão):
+     depois disso pede login de novo. Sessão antiga sem marca ganha o
+     prazo a partir da atualização, sem trancar ninguém de surpresa. */
+  try{
+    var cloudAt=Number(localStorage.getItem(LS_CLOUD_AT)||0);
+    if(!cloudAt)localStorage.setItem(LS_CLOUD_AT,String(Date.now()));
+    else if(Date.now()-cloudAt>7*24*3600*1000){
+      localStorage.removeItem(LS_CLOUD_AT);
+      fsProfileBlock("Sessão expirada por segurança. Entre de novo com seu e-mail e senha.");
+      return;
+    }
+  }catch(e){}
   var uidAtual=fs.user.uid;
   fs.db.collection("usuarios").doc(uidAtual).get().then(function(snap){
     if(!fs.user||fs.user.uid!==uidAtual)return;
@@ -805,7 +1256,8 @@ function fsErr(e){
   if(/too-many-requests/i.test(all))return "muitas tentativas — aguarde um pouco e tente de novo";
   if(/requires-recent-login/i.test(all))return "por segurança, saia e entre de novo para fazer esta alteração";
   if(/user-disabled/i.test(all))return "usuário desativado. Fale com o administrador do bar";
-  return m||code||"erro desconhecido";
+  /* Sem erro cru para o usuário: detalhe interno não ajuda no balcão. */
+  return "não foi possível concluir agora — confira a internet e tente de novo";
 }
 function firestoreGuideHtml(){
   return '<div class="card" style="text-align:left;margin:14px 0"><b>'+icon("nuvem")+' Para ligar a sincronização (projeto vipfichas-990f4):</b>'
@@ -835,9 +1287,38 @@ function fsDocId(col,item){return col==="orders"?(item.token||item.id):String(it
 function fsSerialize(col,item){
   var o=JSON.parse(JSON.stringify(item));delete o.passHash;delete o.salt;
   if(col==="users")return userDocData(o);
-  if(col==="orders"){o.itens=o.items;o.atualizadoEm=Date.now();delete o.syncPending}
-  if(col==="clients"){o.nome=o.name}
+  if(col==="orders"){o.itens=o.items;o.atualizadoEm=Date.now();delete o.syncPending;delete o.cpf;
+    o.atualizadoPor=o.operator||o.source||"catalogo"}
+  if(col==="clients"){o.nome=o.name;delete o.cpf}
+  if((col==="drinks"||col==="categories"||col==="clients")&&sessionUser()){
+    o.atualizadoEm=Date.now();o.atualizadoPor=operatorName()}
   return o;
+}
+/* ---------- sincronização pontual (achado 8) ----------
+   Antes, cada salvamento reenviava TODOS os pedidos/bebidas/clientes do
+   localStorage: aparelho desatualizado sobrescrevia saldo e preço de todo
+   mundo. Agora guardamos a "sombra" do que o banco já tem (atualizada a
+   cada leitura do listener) e só sobe o documento que mudou neste aparelho.
+   Pedidos/resgates/movimentações nem entram no envio em lote: eles já são
+   gravados um a um nas transações (confirmar, baixar, fila, estornar). */
+var _fsShadow={},_fsReady={};
+function shadowKey(col,item){
+  var o=fsSerialize(col,item);delete o.atualizadoEm;delete o.atualizadoPor;
+  if(col==="users")delete o.createdAt; /* userDocData preenche se faltar */
+  return JSON.stringify(o);
+}
+function shadowSetAll(col,arr){
+  _fsShadow[col]={};
+  (arr||[]).forEach(function(item){_fsShadow[col][fsDocId(col,item)]=shadowKey(col,item)});
+  _fsReady[col]=true;
+}
+function shadowSet(col,item){
+  if(!_fsShadow[col])_fsShadow[col]={};
+  _fsShadow[col][fsDocId(col,item)]=shadowKey(col,item);
+}
+function configShadowKey(cfg){
+  var o=Object.assign({},cfg);delete o.firebaseConfig;delete o.atualizadoEm;delete o.atualizadoPor;
+  return JSON.stringify(o);
 }
 function fsDeserialize(col,id,data){
   var o=Object.assign({},data);o.id=o.id||id;
@@ -848,16 +1329,23 @@ function fsDeserialize(col,id,data){
 }
 function startFsListeners(){
   if(!fsMode())return;stopFsListeners();
+  _fsShadow={};_fsReady={};
   Object.keys(FS_COLS).forEach(function(key){
     var col=FS_COLS[key];
     /* A lista de usuários só pode ser lida pelo administrador (regras).
        Para Caixa/Barman, assinar a coleção inteira só gerava erro de
-       permissão e lista velha: eles ficam só com o próprio perfil. */
-    if(key==="users"&&fs.profile.role!=="Administrador"){state.users=[fs.profile];return}
+       permissão e lista velha: eles ficam só com o próprio perfil.
+       Mesmo cuidado com clientes/movimentações/resgates: só assina quem
+       tem permissão de leitura nas regras (barman não lê clientes). */
+    if(key==="users"&&fs.profile.role!=="Administrador"){state.users=[fs.profile];shadowSetAll(key,[fs.profile]);return}
+    if(key==="clients"&&!can("clientes")&&!can("caixa"))return;
+    if(key==="movements"&&!can("estoque")&&!can("caixa")&&!can("relatorios"))return;
+    if(key==="redemptions"&&!can("barman")&&!can("resgates")&&!can("caixa")&&!can("pedidos")&&!can("relatorios"))return;
     var un=fs.db.collection(col).onSnapshot(function(snap){
       var arr=[];snap.forEach(function(d){arr.push(fsDeserialize(key,d.id,d.data()))});
+      shadowSetAll(key,arr);
       if(key==="users"){
-        arr=normalizeUsers(arr);
+        arr=normalizeUsers(arr);shadowSetAll(key,arr);
         var meDoc=arr.find(function(u){return u.uid===fs.user.uid});
         if(!meDoc){fsProfileBlock("Seu cadastro de operador foi removido. Fale com o administrador do bar.");return}
         if(!meDoc.active){fsProfileBlock("Usuário desativado. Fale com o administrador do bar.");return}
@@ -875,60 +1363,100 @@ function startFsListeners(){
     fs.listeners.push(un);
   });
   var un2=fs.db.collection("configuracoes").doc("sistema").onSnapshot(function(snap){
-    if(snap.exists){var keep={firebaseConfig:state.config.firebaseConfig,firebaseAtivo:state.config.firebaseAtivo};state.config=Object.assign(state.config,snap.data(),keep);render()}
-  },function(){});
+    _fsReady.config=true;
+    if(snap.exists){var keep={firebaseConfig:state.config.firebaseConfig,firebaseAtivo:state.config.firebaseAtivo};state.config=Object.assign(state.config,snap.data(),keep);
+      _fsShadow.config=configShadowKey(state.config);render()}
+    else _fsShadow.config=null;
+  },function(){_fsReady.config=true});
   fs.listeners.push(un2);
 }
 function scheduleFsPush(){
-  if(!fsMode())return;clearTimeout(fs.pushTimer);fs.pushTimer=setTimeout(pushAllFs,600);
+  if(!fsMode())return;clearTimeout(fs.pushTimer);fs.pushTimer=setTimeout(function(){pushDiffFs(false)},600);
 }
-function pushAllFs(){
+/* Sobe só o que mudou neste aparelho em relação à sombra do banco.
+   force=true é a migração inicial (criar administrador): sobe tudo o que
+   o cargo permite, incluindo pedidos/resgates/movimentações locais. */
+function pushDiffFs(force){
   if(!fsMode())return Promise.resolve();
-  var batch=fs.db.batch(),n=0;
   var souAdmin=fs.profile&&fs.profile.role==="Administrador";
+  var batch=fs.db.batch(),n=0,pending=[];
+  function queue(colName,docId,data,shadowCol,shadowItem){
+    batch.set(fs.db.collection(colName).doc(String(docId)),data,{merge:true});n++;
+    pending.push([shadowCol,shadowItem]);
+  }
+  var gates={
+    categories:can("categorias"),
+    /* Bebida inteira (preço/foto) só quem pode bebidas: caixa/barman não
+       reenviam preço velho por cima do cadastro. Estoque muda nas
+       transações e na movimentação manual, documento a documento. */
+    drinks:can("bebidas"),
+    clients:can("clientes"),
+    users:souAdmin,
+    orders:!!force,redemptions:!!force,movements:!!force
+  };
+  var drinksChanged=false,catsChanged=false;
   Object.keys(FS_COLS).forEach(function(key){
-    /* Sem permissão, um documento negado derruba o lote inteiro:
-       usuários só o administrador envia; categorias, só quem pode. */
-    if(key==="users"&&!souAdmin)return;
-    if(key==="categories"&&!can("categorias"))return;
-    if(key==="clients"&&!can("clientes"))return;
-    /* Resgates/movimentações já nascem gravados nas transações; reenviar
-       os existentes é update (só admin) e derrubava o lote inteiro. */
-    if((key==="redemptions"||key==="movements")&&!souAdmin)return;
+    if(!gates[key])return;
+    if(!force&&!_fsReady[key])return; /* ainda não leu do banco: não sobrescreve */
     (state[key]||[]).forEach(function(item){
       if(key==="users"&&!item.uid)return;
-      batch.set(fs.db.collection(FS_COLS[key]).doc(fsDocId(key,item)),fsSerialize(key,item),{merge:true});n++;
+      var id=fsDocId(key,item),k=shadowKey(key,item);
+      if(!force&&_fsShadow[key]&&_fsShadow[key][id]===k)return;
+      queue(FS_COLS[key],id,fsSerialize(key,item),key,item);
+      if(key==="drinks")drinksChanged=true;
+      if(key==="categories")catsChanged=true;
     });
   });
-  if(can("configuracoes")){
-    var cfg=Object.assign({},state.config);delete cfg.firebaseConfig;
-    batch.set(fs.db.collection("configuracoes").doc("sistema"),cfg,{merge:true});
+  var configChanged=false;
+  if(can("configuracoes")&&(force||_fsReady.config)){
+    var cfgKey=configShadowKey(state.config);
+    if(force||_fsShadow.config!==cfgKey){
+      var cfg=Object.assign({},state.config);delete cfg.firebaseConfig;
+      cfg.atualizadoEm=Date.now();cfg.atualizadoPor=operatorName();
+      batch.set(fs.db.collection("configuracoes").doc("sistema"),cfg,{merge:true});n++;
+      configChanged=true;
+    }
   }
-  var commitPush=function(){return batch.commit().then(function(){
-      state.orders.forEach(function(o){o.syncPending=false});
-      try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){}
-    }).catch(function(e){fs.error=fsErr(e);toast("Firestore: "+fs.error,"err")})};
-  if(!can("bebidas"))return commitPush();
-  // catálogo público sem custo/estoque exato (só quem pode bebidas;
-  // configPublica só quem pode configuracoes — senão o lote inteiro
-  // era negado para Caixa/Barman e nenhum pedido subia)
-  state.drinks.forEach(function(d){
-    var cat=catById(d.categoryId);
-    batch.set(fs.db.collection("catalogoPublico").doc(String(d.id)),{
-      id:d.id,name:d.name,categoryId:d.categoryId,categoryName:cat?cat.name:"",categoryIcon:cat?cat.icon:"cerveja",
-      description:d.description||"",price:d.price,icon:d.icon||"cerveja",prep:needsPrep(d),photo:d.photo||"",
-      active:d.active!==false,available:d.active!==false&&d.stock>0,sort:d.sort||0
-    },{merge:true});
-  });
-  state.categories.forEach(function(c){
-    batch.set(fs.db.collection("catalogoPublico").doc("cat_"+c.id),{id:c.id,kind:"categoria",name:c.name,icon:c.icon||"cerveja",prep:catNeedsPrep(c),active:c.active!==false,sort:c.sort||0},{merge:true});
-  });
-  if(can("configuracoes"))batch.set(fs.db.collection("configPublica").doc("bar"),{
-    barName:state.config.barName,logo:state.config.logo||"",whatsapp:state.config.whatsapp||"",
-    address:state.config.address||"",pixKey:state.config.pixKey,pixReceiver:state.config.pixReceiver,
-    pixCity:state.config.pixCity,validityHours:state.config.validityHours,catalogUrl:state.config.catalogUrl||""
-  },{merge:true});
-  return commitPush();
+  /* Catálogo público acompanha só bebida/categoria que mudou. */
+  if(can("bebidas")&&(force||drinksChanged||catsChanged)){
+    state.drinks.forEach(function(d){
+      if(!force&&!drinksChanged)return;
+      if(!force&&_fsShadow.drinks&&_fsShadow.drinks[String(d.id)]===shadowKey("drinks",d))return;
+      var cat=catById(d.categoryId);
+      batch.set(fs.db.collection("catalogoPublico").doc(String(d.id)),{
+        id:d.id,name:d.name,categoryId:d.categoryId,categoryName:cat?cat.name:"",categoryIcon:cat?cat.icon:"cerveja",
+        description:d.description||"",price:d.price,icon:d.icon||"cerveja",prep:needsPrep(d),photo:safeImgUrl(d.photo),
+        active:d.active!==false,available:d.active!==false&&d.stock>0,sort:d.sort||0
+      },{merge:true});n++;
+    });
+    state.categories.forEach(function(c){
+      if(!force&&!catsChanged)return;
+      if(!force&&_fsShadow.categories&&_fsShadow.categories[String(c.id)]===shadowKey("categories",c))return;
+      batch.set(fs.db.collection("catalogoPublico").doc("cat_"+c.id),{id:c.id,kind:"categoria",name:c.name,icon:c.icon||"cerveja",prep:catNeedsPrep(c),active:c.active!==false,sort:c.sort||0},{merge:true});n++;
+    });
+  }
+  if(can("configuracoes")&&(force||configChanged)){
+    batch.set(fs.db.collection("configPublica").doc("bar"),{
+      barName:state.config.barName,logo:safeImgUrl(state.config.logo),whatsapp:state.config.whatsapp||"",
+      address:state.config.address||"",pixKey:state.config.pixKey,pixReceiver:state.config.pixReceiver,
+      pixCity:state.config.pixCity,validityHours:state.config.validityHours,catalogUrl:state.config.catalogUrl||""
+    },{merge:true});n++;
+  }
+  if(!n)return Promise.resolve();
+  return batch.commit().then(function(){
+    pending.forEach(function(pr){shadowSet(pr[0],pr[1])});
+    if(configChanged)_fsShadow.config=configShadowKey(state.config);
+    state.orders.forEach(function(o){o.syncPending=false});
+    try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){}
+  }).catch(function(e){fs.error=fsErr(e);toast("Firestore: "+fs.error,"err")});
+}
+function pushAllFs(){return pushDiffFs(true)}
+/* Gravação pontual de um documento (movimentação manual, estoque). */
+function fsCreateDoc(col,item){
+  if(!fsMode())return;
+  fs.db.collection(FS_COLS[col]).doc(fsDocId(col,item)).set(fsSerialize(col,item),{merge:true})
+    .then(function(){shadowSet(col,item)})
+    .catch(function(e){toast("Firestore: "+fsErr(e),"err")});
 }
 function fsDelete(col,id){if(fsMode())fs.db.collection(FS_COLS[col]).doc(String(id)).delete().catch(function(){})}
 function connState(){
@@ -951,6 +1479,11 @@ function sessionUser(){
     return u.active?u:null;
   }
   try{var id=localStorage.getItem(LS_SESSION);
+    if(id){
+      var at=Number(localStorage.getItem(LS_SESSION_AT)||0);
+      if(!at)localStorage.setItem(LS_SESSION_AT,String(Date.now()));
+      else if(Date.now()-at>12*3600*1000){localStorage.removeItem(LS_SESSION);localStorage.removeItem(LS_SESSION_AT);return null}
+    }
     var local=state.users.find(function(x){return x.id===id});
     if(!local)return null;
     local=normalizeUser(local,local.id);
@@ -970,23 +1503,73 @@ function cartItems(cart){
     return{drinkId:d.id,name:d.name,price:d.price,qty:q,redeemed:0,prep:needsPrep(d)}}).filter(Boolean);
 }
 function itemsTotal(items){return Math.round(items.reduce(function(a,i){return a+i.price*i.qty},0)*100)/100}
+function cents(v){return Math.round(Number(v||0)*100)}
+/* Itens repetidos da mesma bebida viram um só para estoque/baixa:
+   sem isso, pedido forjado com o item duplicado furava a conferência
+   de estoque (cada linha cabia, a soma não). */
+function aggregateItems(items){
+  var map={},out=[];
+  (items||[]).forEach(function(i){
+    if(!map[i.drinkId]){map[i.drinkId]={drinkId:i.drinkId,name:i.name,qty:0};out.push(map[i.drinkId])}
+    map[i.drinkId].qty+=Number(i.qty||0);
+  });
+  return out;
+}
+/* Conferência ANTES de confirmar o Pix (achado 2): o pedido público nasce
+   no aparelho do cliente, então preço, quantidade, total e saldo são
+   recalculados a partir do cadastro de bebidas. Divergência = não
+   confirma, com mensagem clara para o caixa. Retorna "" se estiver ok. */
+function validateOrderForConfirm(order,drinkLookup){
+  var lookup=drinkLookup||function(id){return drinkById(id)};
+  if(!order||!Array.isArray(order.items)||!order.items.length)
+    return "Pedido sem itens. Não confirme: peça para o cliente fazer um novo pedido no catálogo.";
+  if(order.items.length>50)
+    return "Pedido com itens demais. Não confirme: peça para o cliente fazer um novo pedido no catálogo.";
+  var totalCents=0;
+  for(var k=0;k<order.items.length;k++){
+    var i=order.items[k],nome=i.name||"bebida";
+    if(!Number.isInteger(i.qty)||i.qty<1||i.qty>999)
+      return "Quantidade inválida de "+nome+" neste pedido. Não confirme: cancele e peça um novo pedido.";
+    if(Number(i.redeemed||0)!==0)
+      return "Este pedido já nasceu com ficha baixada ("+nome+"). Não confirme: cancele e peça um novo pedido.";
+    var d=lookup(i.drinkId);
+    if(!d)
+      return "A bebida "+nome+" não está cadastrada. Não confirme: confira o cadastro de bebidas ou cancele o pedido.";
+    if(cents(i.price)!==cents(d.price))
+      return "Preço divergente de "+nome+": o pedido diz "+money(i.price)+" e o cadastro diz "+money(d.price)+". Não confirme este Pix: confira o valor recebido, cancele e peça um novo pedido pelo catálogo.";
+    totalCents+=cents(d.price)*i.qty;
+  }
+  if(cents(order.total)!==totalCents)
+    return "Total divergente: o pedido diz "+money(order.total)+" e o recálculo pelo cadastro dá "+money(totalCents/100)+". Não confirme este Pix: confira o valor recebido, cancele e peça um novo pedido pelo catálogo.";
+  return "";
+}
 function upsertClient(data){
-  var wa=onlyDigits(data.whatsapp),cpf=onlyDigits(data.cpf);
-  var c=state.clients.find(function(x){return (wa&&onlyDigits(x.whatsapp)===wa)||(cpf&&onlyDigits(x.cpf)===cpf)});
-  if(!c){c={id:uid("cli_"),name:data.name,whatsapp:data.whatsapp||"",cpf:data.cpf||"",email:data.email||"",blocked:false,notes:"",createdAt:Date.now()};state.clients.push(c)}
-  else{if(data.name)c.name=data.name;if(data.whatsapp)c.whatsapp=data.whatsapp;if(data.cpf)c.cpf=data.cpf}
+  /* CPF não é mais coletado (minimização LGPD): cliente é achado pelo
+     WhatsApp. CPF antigo já gravado fica como está até o dono apagar. */
+  var wa=onlyDigits(data.whatsapp);
+  var c=state.clients.find(function(x){return wa&&onlyDigits(x.whatsapp)===wa});
+  if(!c){c={id:uid("cli_"),name:data.name,whatsapp:data.whatsapp||"",cpf:"",email:data.email||"",blocked:false,notes:"",createdAt:Date.now()};state.clients.push(c)}
+  else{if(data.name)c.name=data.name;if(data.whatsapp)c.whatsapp=data.whatsapp}
   return c;
 }
 function createOrder(opts){
-  var items=opts.items;if(!items||!items.length)throw new Error("Carrinho vazio.");
-  items.forEach(function(i){var d=drinkById(i.drinkId);if(!d||d.active===false)throw new Error("Bebida indisponível: "+i.name);
-    if(i.qty>d.stock)throw new Error("Estoque insuficiente de "+d.name+" (restam "+d.stock+").")});
+  if(!opts.items||!opts.items.length)throw new Error("Carrinho vazio.");
+  /* Preço/nome/preparo vêm do cadastro, nunca do carrinho montado na tela;
+     saldo (redeemed) sempre nasce zerado. */
+  var items=aggregateItems(opts.items).map(function(a){
+    var d=drinkById(a.drinkId);
+    if(!d||d.active===false)throw new Error("Bebida indisponível: "+a.name);
+    var q=clampInt(a.qty,0,999);
+    if(q<=0)throw new Error("Quantidade inválida de "+d.name+".");
+    if(q>d.stock)throw new Error("Estoque insuficiente de "+d.name+" (restam "+d.stock+").");
+    return{drinkId:d.id,name:d.name,price:d.price,qty:q,redeemed:0,prep:needsPrep(d)};
+  });
   var client=upsertClient(opts);
   if(client.blocked)throw new Error("Cliente bloqueado. Fale com o balcão.");
   var total=itemsTotal(items),now=Date.now();
   var desc=items.map(function(i){return i.qty+"x "+i.name}).join(", ")+" - "+state.config.barName;
   var order={id:uid("ped_"),token:uid(""),code:code6(),clientId:client.id,clientName:client.name,
-    whatsapp:opts.whatsapp||client.whatsapp||"",cpf:opts.cpf||"",table:opts.table||"",
+    whatsapp:opts.whatsapp||client.whatsapp||"",cpf:"",table:opts.table||"",
     items:JSON.parse(JSON.stringify(items)),total:total,payment:opts.payment||"pix",
     status:"aguardando",source:opts.source||"cliente",operator:opts.operator||"",
     createdAt:now,paidAt:0,expiresAt:now+(Number(state.config.validityHours)||24)*3600*1000,
@@ -1006,7 +1589,7 @@ function createOrder(opts){
 function writeOrderCloud(order){
   if(!fs.db||!fsPublicMode()){order.syncPending=false;return Promise.resolve(order)}
   return fs.db.collection("pedidos").doc(order.token).set(fsSerialize("orders",order),{merge:true})
-    .then(function(){order.syncPending=false;
+    .then(function(){order.syncPending=false;shadowSet("orders",order);
       try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){}
       return order})
     .catch(function(e){
@@ -1031,8 +1614,11 @@ function friendlyFsError(e){
 function applyConfirm(order,operator){
   if(order.status==="pago")return{already:true};
   if(order.status==="cancelado"||order.status==="estornado")throw new Error("Pedido cancelado/estornado não pode ser confirmado.");
-  order.items.forEach(function(i){var d=drinkById(i.drinkId);if(d&&i.qty>d.stock)throw new Error("Estoque insuficiente de "+d.name+" para confirmar.")});
-  order.items.forEach(function(i){var d=drinkById(i.drinkId);if(!d)return;d.stock-=i.qty;
+  var divergencia=validateOrderForConfirm(order);
+  if(divergencia)throw new Error(divergencia);
+  var agg=aggregateItems(order.items);
+  agg.forEach(function(i){var d=drinkById(i.drinkId);if(d&&i.qty>d.stock)throw new Error("Estoque insuficiente de "+d.name+" para confirmar.")});
+  agg.forEach(function(i){var d=drinkById(i.drinkId);if(!d)return;d.stock-=i.qty;
     state.movements.unshift({id:uid("mov_"),drinkId:d.id,drinkName:d.name,type:"saida",qty:-i.qty,reason:"Venda confirmada ("+order.code+")",operator:operator||operatorName(),createdAt:Date.now(),balanceAfter:d.stock})});
   order.status="pago";order.paidAt=Date.now();order.confirmKey=order.confirmKey||uid("conf_");
   order.expiresAt=Date.now()+(Number(state.config.validityHours)||24)*3600*1000;
@@ -1045,14 +1631,21 @@ function confirmOrder(order,operator){
       return tx.get(ref).then(function(snap){
         var remote=remoteOrderOrLocal(snap,order);
         if(remote.status==="pago")return{already:true};
-        var reads=remote.items.map(function(i){return tx.get(fs.db.collection("bebidas").doc(String(i.drinkId)))});
+        var agg=aggregateItems(remote.items);
+        var reads=agg.map(function(i){return tx.get(fs.db.collection("bebidas").doc(String(i.drinkId)))});
         return Promise.all(reads).then(function(snaps){
+          var porId={};
+          snaps.forEach(function(s,idx){if(s.exists)porId[agg[idx].drinkId]=s.data()});
+          /* Preço/saldo conferidos contra o cadastro NO BANCO (não contra
+             a cópia local): pedido adulterado não confirma nem baixa estoque. */
+          var divergencia=validateOrderForConfirm(remote,function(id){return porId[id]||null});
+          if(divergencia)throw new Error(divergencia);
           snaps.forEach(function(s,idx){var st=s.exists?Number(s.data().stock||0):0;
-            if(remote.items[idx].qty>st)throw new Error("Estoque insuficiente de "+remote.items[idx].name+".")});
-          snaps.forEach(function(s,idx){var d=drinkById(remote.items[idx].drinkId);
-            var novo=(s.exists?Number(s.data().stock||0):0)-remote.items[idx].qty;
-            tx.set(fs.db.collection("bebidas").doc(String(remote.items[idx].drinkId)),{stock:novo},{merge:true});
-            var mov={id:uid("mov_"),drinkId:remote.items[idx].drinkId,drinkName:remote.items[idx].name,type:"saida",qty:-remote.items[idx].qty,reason:"Venda confirmada ("+remote.code+")",operator:operator||operatorName(),createdAt:Date.now(),balanceAfter:novo};
+            if(agg[idx].qty>st)throw new Error("Estoque insuficiente de "+agg[idx].name+".")});
+          snaps.forEach(function(s,idx){var d=drinkById(agg[idx].drinkId);
+            var novo=(s.exists?Number(s.data().stock||0):0)-agg[idx].qty;
+            tx.set(fs.db.collection("bebidas").doc(String(agg[idx].drinkId)),{stock:novo,atualizadoEm:Date.now(),atualizadoPor:operator||operatorName()},{merge:true});
+            var mov={id:uid("mov_"),drinkId:agg[idx].drinkId,drinkName:agg[idx].name,type:"saida",qty:-agg[idx].qty,reason:"Venda confirmada ("+remote.code+")",operator:operator||operatorName(),createdAt:Date.now(),balanceAfter:novo};
             tx.set(fs.db.collection("movimentacoes").doc(mov.id),mov);if(d)d.stock=novo;state.movements.unshift(mov)});
           remote.status="pago";remote.paidAt=Date.now();remote.syncPending=false;remote.expiresAt=Date.now()+(Number(state.config.validityHours)||24)*3600*1000;
           tx.set(ref,fsSerialize("orders",remote),{merge:true});
@@ -1309,7 +1902,7 @@ function applyCancel(order,refund){
   if(order.status==="cancelado"||order.status==="estornado")return{already:true,movs:[]};
   var movs=[];
   if(order.status==="pago"){
-    order.items.forEach(function(i){var d=drinkById(i.drinkId);if(d)d.stock+=i.qty;
+    aggregateItems(order.items).forEach(function(i){var d=drinkById(i.drinkId);if(d)d.stock+=i.qty;
       var mov={id:uid("mov_"),drinkId:i.drinkId,drinkName:i.name,type:"entrada",qty:i.qty,reason:(refund?"Estorno":"Cancelamento")+" do pedido "+order.code,operator:operatorName(),createdAt:Date.now(),balanceAfter:d?d.stock:0};
       movs.push(mov);state.movements.unshift(mov)});
     order.status=refund?"estornado":"cancelado";
@@ -1326,14 +1919,15 @@ function cancelOrder(order,refund){
           var local0=orderByToken(order.token);if(local0)Object.assign(local0,remote);
           return{already:true};
         }
-        var reads=remote.status==="pago"?remote.items.map(function(i){return tx.get(fs.db.collection("bebidas").doc(String(i.drinkId)))}):[];
+        var agg=aggregateItems(remote.items);
+        var reads=remote.status==="pago"?agg.map(function(i){return tx.get(fs.db.collection("bebidas").doc(String(i.drinkId)))}):[];
         return Promise.all(reads).then(function(snaps){
           var before=state.movements.length;
           var r=applyCancel(remote,refund);
           snaps.forEach(function(s,idx){
-            var novo=(s.exists?Number(s.data().stock||0):0)+remote.items[idx].qty;
-            tx.set(fs.db.collection("bebidas").doc(String(remote.items[idx].drinkId)),{stock:novo},{merge:true});
-            var d=drinkById(remote.items[idx].drinkId);if(d)d.stock=novo;
+            var novo=(s.exists?Number(s.data().stock||0):0)+agg[idx].qty;
+            tx.set(fs.db.collection("bebidas").doc(String(agg[idx].drinkId)),{stock:novo,atualizadoEm:Date.now(),atualizadoPor:operatorName()},{merge:true});
+            var d=drinkById(agg[idx].drinkId);if(d)d.stock=novo;
             if(r.movs[idx]){r.movs[idx].balanceAfter=novo;tx.set(fs.db.collection("movimentacoes").doc(r.movs[idx].id),r.movs[idx])}
           });
           if(remote.status!=="pago"&&r.movs.length)state.movements.length=before;
@@ -1365,12 +1959,12 @@ function render(){
   MODULES.filter(function(m){return can(m[0])}).forEach(function(m){
     var g=NAV_GROUPS[m[0]]||"";
     if(g&&g!==lastGroup){nav+='<div class="navgroup">'+g+"</div>";lastGroup=g}
-    nav+='<button class="navitem '+(ui.view===m[0]?"active":"")+'" title="'+m[1]+'"'+(ui.view===m[0]?' aria-current="page"':"")+' onclick="go(\''+m[0]+'\')"><span class="ico">'+NAV_ICONS[m[0]]+'</span><span class="navlabel">'+m[1]+'</span></button>';
+    nav+='<button class="navitem '+(ui.view===m[0]?"active":"")+'" title="'+m[1]+'"'+(ui.view===m[0]?' aria-current="page"':"")+' onclick="go('+jsq(m[0])+')"><span class="ico">'+NAV_ICONS[m[0]]+'</span><span class="navlabel">'+m[1]+'</span></button>';
   });
   app.innerHTML='<div id="layout">'
     +(ui.sidebarOpen?'<div id="sideback" onclick="toggleSidebar()"></div>':"")
     +'<aside id="sidebar" class="'+(ui.sidebarMini?"mini ":"")+(ui.sidebarOpen?"":"hidden")+'">'
-    +'<div class="brand"><div class="logo">'+(state.config.logo?'<img src="'+state.config.logo+'" alt="">':icon("cerveja"))+'</div><div class="brandtext"><b><span>VIP</span> Fichas</b><div class="sub">'+esc(state.config.barName)+'</div></div></div>'
+    +'<div class="brand"><div class="logo">'+(safeImgUrl(state.config.logo)?'<img src="'+esc(safeImgUrl(state.config.logo))+'" alt="">':icon("cerveja"))+'</div><div class="brandtext"><b><span>VIP</span> Fichas</b><div class="sub">'+esc(state.config.barName)+'</div></div></div>'
     +nav
     +'<button class="navitem" title="Como usar" onclick="openHelp()"><span class="ico">'+icon("ajuda")+'</span><span class="navlabel">Como usar</span></button>'
     +'<div style="margin-top:16px;padding:10px" class="small muted opinfo">Operador<br><b style="color:var(--text)">'+esc(user.name)+'</b><br>'+esc(user.role)+'</div>'
@@ -1398,7 +1992,7 @@ function quickBarHtml(){
   return '<nav id="quickbar" aria-label="Acesso rápido">'
     +itens.map(function(m){
       return '<button class="'+(ui.view===m[0]?"active":"")+'"'+(ui.view===m[0]?' aria-current="page"':"")
-        +' onclick="go(\''+m[0]+'\')" aria-label="Ir para '+m[1]+'">'+NAV_ICONS[m[0]]+'<span>'+m[1]+'</span></button>'}).join("")
+        +' onclick="go('+jsq(m[0])+')" aria-label="Ir para '+m[1]+'">'+NAV_ICONS[m[0]]+'<span>'+m[1]+'</span></button>'}).join("")
     +'<button class="'+(noQuick?"":"active")+'" onclick="toggleSidebar()" aria-label="Abrir o menu completo">'
     +UI_ICONS.menu+'<span>Mais</span></button></nav>';
 }
@@ -1437,7 +2031,7 @@ function viewCurrent(){
 /* ---------- login / primeiro acesso ---------- */
 function viewLogin(){
   return '<div class="login-wrap"><div class="login-card card">'
-    +'<div class="brand" style="justify-content:center"><div class="logo">'+(state.config.logo?'<img src="'+state.config.logo+'" alt="">':icon("cerveja"))+'</div><div><b><span>VIP</span> Fichas</b><div class="sub">'+esc(state.config.barName)+'</div></div></div>'
+    +'<div class="brand" style="justify-content:center"><div class="logo">'+(safeImgUrl(state.config.logo)?'<img src="'+esc(safeImgUrl(state.config.logo))+'" alt="">':icon("cerveja"))+'</div><div><b><span>VIP</span> Fichas</b><div class="sub">'+esc(state.config.barName)+'</div></div></div>'
     +'<div class="field"><label for="login-email">Usuário</label><input id="login-email" type="email" autocomplete="email" placeholder="Usuário (e-mail)" onkeydown="if(event.key===\'Enter\')doLogin()"></div>'
     +'<div class="field"><label for="login-pass">Senha</label><input id="login-pass" type="password" autocomplete="current-password" placeholder="Senha" onkeydown="if(event.key===\'Enter\')doLogin()"></div>'
     +'<button class="btn primary big" onclick="doLogin()">Entrar</button>'
@@ -1457,7 +2051,7 @@ async function doLogin(){
   if(!validEmail(email))return toast("Digite um e-mail válido no campo Usuário.","err");
   if(fsConfigured()&&state.config.firebaseAtivo){
     if(!initFirebase())return toast("Sem conexão para entrar — confira a internet e tente de novo.","err");
-    try{await fs.auth.signInWithEmailAndPassword(email,pass);toast("Entrando…");return}
+    try{await fs.auth.signInWithEmailAndPassword(email,pass);try{localStorage.setItem(LS_CLOUD_AT,String(Date.now()))}catch(e){}toast("Entrando…");return}
     catch(e){
       /* Com a nuvem ligada, senha errada/desativado NÃO cai para o
          login local antigo: era assim que usuário desativado ou com
@@ -1472,6 +2066,7 @@ async function doLogin(){
   var hash=await sha256(((raw&&raw.salt)||"")+pass);
   if(!raw||hash!==raw.passHash)return toast("Senha incorreta.","err");
   localStorage.setItem(LS_SESSION,raw.id);
+  try{localStorage.setItem(LS_SESSION_AT,String(Date.now()))}catch(e){}
   var me=sessionUser();
   ui.view=me&&can("painel")?"painel":((MODULES.find(function(m){return can(m[0])})||["cliente"])[0]);
   render();
@@ -1490,7 +2085,25 @@ async function recoverPassword(){
     toast("Não foi possível enviar agora — tente de novo em instantes.","err");
   }
 }
-function logout(){stopScanner();localStorage.removeItem(LS_SESSION);stopFsListeners();fs.profile=null;fs.user=null;if(fs.auth)fs.auth.signOut().catch(function(){});render()}
+function logout(){
+  stopScanner();
+  var eraNuvem=fsMode();
+  try{localStorage.removeItem(LS_SESSION);localStorage.removeItem(LS_SESSION_AT);
+    localStorage.removeItem(LS_CLOUD_AT);localStorage.removeItem(LS_WALLET);
+    localStorage.removeItem(LS_CART)}catch(e){}
+  ui.cart={};saveCart();
+  stopFsListeners();fs.profile=null;fs.user=null;_fsShadow={};_fsReady={};
+  if(fs.auth)fs.auth.signOut().catch(function(){});
+  if(eraNuvem){
+    /* Aparelho compartilhado: pedidos/clientes/resgates não ficam no
+       cache depois de sair. Bebidas/configurações ficam para a tela de
+       entrada e o catálogo; ao entrar de novo tudo volta do banco. */
+    state.orders=[];state.clients=[];state.redemptions=[];state.movements=[];
+    ui.barmanOrder=null;ui.barmanQty={};
+    try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){}
+  }
+  render();
+}
 async function activateFirestore(){
   var email=($("login-email")||{}).value?$("login-email").value.trim().toLowerCase():"";
   var pass=($("login-pass")||{}).value||"";
@@ -1501,6 +2114,7 @@ async function activateFirestore(){
     try{cred=await fs.auth.createUserWithEmailAndPassword(email,pass)}
     catch(e){if(e.code==="auth/email-already-in-use")cred=await fs.auth.signInWithEmailAndPassword(email,pass);else throw e}
     fs.user=cred.user;
+    try{localStorage.setItem(LS_CLOUD_AT,String(Date.now()))}catch(e){}
     var ref=fs.db.collection("usuarios").doc(fs.user.uid),snap=await ref.get();
     if(!snap.exists){
       var local=state.users.find(function(u){return u.email===email});
@@ -1526,10 +2140,10 @@ function viewCatalogShell(){
 function drinkCard(d,cart){
   var cat=catById(d.categoryId),q=cart[d.id]||0,esgotado=d.active===false||d.stock<=0;
   var action=esgotado?'<button class="btn big" disabled>Esgotado</button>'
-    :q<=0?'<button class="btn primary big" aria-label="Adicionar '+esc(d.name)+'" onclick="cartChange(\''+d.id+'\',1)">'+icon("mais")+' Adicionar</button>'
-    :'<div class="qty"><button onclick="cartChange(\''+d.id+'\',-1)" aria-label="Tirar uma">'+icon("menos")+'</button><div class="n">'+q+'</div>'
-      +'<button onclick="cartChange(\''+d.id+'\',1)" '+(q>=d.stock?"disabled":"")+' aria-label="Adicionar mais uma">'+icon("mais")+'</button></div>';
-  return '<div class="drink"><div class="photo">'+(d.photo?'<img src="'+esc(d.photo)+'" alt="Foto de '+esc(d.name)+'" loading="lazy">':drinkIcon(d))+(esgotado?'<div class="esgotado">ESGOTADO</div>':"")+'</div>'
+    :q<=0?'<button class="btn primary big" aria-label="Adicionar '+esc(d.name)+'" onclick="cartChange('+jsq(d.id)+',1)">'+icon("mais")+' Adicionar</button>'
+    :'<div class="qty"><button onclick="cartChange('+jsq(d.id)+',-1)" aria-label="Tirar uma">'+icon("menos")+'</button><div class="n">'+q+'</div>'
+      +'<button onclick="cartChange('+jsq(d.id)+',1)" '+(q>=d.stock?"disabled":"")+' aria-label="Adicionar mais uma">'+icon("mais")+'</button></div>';
+  return '<div class="drink"><div class="photo">'+(safeImgUrl(d.photo)?'<img src="'+esc(safeImgUrl(d.photo))+'" alt="Foto de '+esc(d.name)+'" loading="lazy" referrerpolicy="no-referrer">':drinkIcon(d))+(esgotado?'<div class="esgotado">ESGOTADO</div>':"")+'</div>'
     +'<div class="body"><div class="row"><b class="grow">'+esc(d.name)+'</b><span class="badge">'+esc(cat?cat.name:"")+'</span></div>'
     +'<div class="small muted">'+esc(d.description||"")+'</div><div class="price">'+money(d.price)+'</div>'
     +'<div style="margin-top:auto;padding-top:8px">'+action+'</div></div></div>';
@@ -1548,7 +2162,7 @@ function viewCliente(publicMode){
     +'<p class="small muted"><span class="badge err">+18</span> Bebida alcoólica somente para maiores de 18 anos.</p>'
     +'<div class="toolbar"><input placeholder="Buscar bebida…" value="'+esc(ui.search)+'" oninput="ui.search=this.value;renderClienteKeepFocus(this)"></div>'
     +'<div class="chips"><button class="chip '+(ui.catFilter==="todas"?"active":"")+'" onclick="ui.catFilter=\'todas\';render()">Todas</button>'
-    +cats.map(function(c){return '<button class="chip '+(ui.catFilter===c.id?"active":"")+'" onclick="ui.catFilter=\''+c.id+'\';render()">'+catIcon(c)+esc(c.name)+"</button>"}).join("")+'</div>'
+    +cats.map(function(c){return '<button class="chip '+(ui.catFilter===c.id?"active":"")+'" onclick="ui.catFilter='+jsq(c.id)+';render()">'+catIcon(c)+esc(c.name)+"</button>"}).join("")+'</div>'
     +(drinks.length?'<div class="drinks">'+drinks.map(function(d){return drinkCard(d,ui.cart)}).join("")+'</div>':'<div class="card empty">'+icon("buscar")+'Nenhuma bebida encontrada. Tente outro nome ou categoria.</div>')
     +'<div style="height:90px"></div>';
   if(count>0)html+='<div id="cartbar"><button class="btn primary big" onclick="openCheckout()">'+icon("carrinho")+' Ver carrinho e pagar • '+count+' ficha(s) • '+money(total)+'</button></div>';
@@ -1570,7 +2184,6 @@ function openCheckout(){
     +'<div class="field"><label>Seu nome *</label><input id="co-name" autocomplete="name"></div>'
     +'<div class="grid2"><div class="field"><label>WhatsApp</label><input id="co-wa" inputmode="tel" placeholder="(98) 90000-0000"></div>'
     +'<div class="field"><label>Mesa (opcional)</label><input id="co-table" inputmode="numeric"></div></div>'
-    +'<div class="field"><label>CPF (opcional)</label><input id="co-cpf" inputmode="numeric"></div>'
     +'<p class="small muted"><span class="badge err">+18</span> Ao comprar bebida alcoólica você declara ter 18 anos ou mais. As fichas valem por '+esc(state.config.validityHours)+'h após a confirmação do pagamento.</p>'
     +'<button class="btn primary big" onclick="submitCheckout()">'+icon("pix")+' Pagar com Pix</button>');
 }
@@ -1579,7 +2192,7 @@ function submitCheckout(){
   var name=$("co-name").value.trim();if(!name)return toast("Digite seu nome para continuar.","err");
   var order;
   try{
-    order=createOrder({items:cartItems(ui.cart),name:name,whatsapp:$("co-wa").value.trim(),cpf:$("co-cpf").value.trim(),table:$("co-table").value.trim(),payment:"pix",source:IS_CATALOG?"catalogo":"cliente"});
+    order=createOrder({items:cartItems(ui.cart),name:name,whatsapp:$("co-wa").value.trim(),table:$("co-table").value.trim(),payment:"pix",source:IS_CATALOG?"catalogo":"cliente"});
   }catch(e){toast(e.message,"err");return}
   ui.busy=true;
   writeOrderCloud(order).then(function(){
@@ -1598,11 +2211,11 @@ function openPixScreen(order){
     +'<button class="btn" style="width:100%" onclick="copyText(document.getElementById(\'pix-copy\').value)"">'+icon("copiar")+' Copiar código Pix</button>'
     +'<div style="height:10px"></div>'
     +(order.status==="aguardando"
-      ?'<button class="btn ok big" onclick="markPaid(\''+order.token+'\')">'+icon("check")+' Já paguei</button><p class="small muted center">Depois de pagar, toque em “Já paguei”. O caixa confere e libera suas fichas.</p>'
+      ?'<button class="btn ok big" onclick="markPaid('+jsq(order.token)+')">'+icon("check")+' Já paguei</button><p class="small muted center">Depois de pagar, toque em “Já paguei”. O caixa confere e libera suas fichas.</p>'
       :order.status==="aguardando_conferencia"
-      ?'<p class="center"><span class="badge warn">Aguardando o caixa conferir seu Pix…</span></p><button class="btn primary big" onclick="refreshWallet(\''+order.token+'\')">'+icon("atualizar")+' Atualizar</button>'
-      :'<button class="btn primary big" onclick="openWallet(\''+order.token+'\')">'+icon("ticket")+' Ver minhas fichas</button>')
-    +(localDemo&&order.status!=="pago"?'<div style="height:10px"></div><button class="btn ghost" style="width:100%" onclick="simulateConfirm(\''+order.token+'\')"">'+icon("teste")+' Simular confirmação (só teste local)</button>':"")
+      ?'<p class="center"><span class="badge warn">Aguardando o caixa conferir seu Pix…</span></p><button class="btn primary big" onclick="refreshWallet('+jsq(order.token)+')">'+icon("atualizar")+' Atualizar</button>'
+      :'<button class="btn primary big" onclick="openWallet('+jsq(order.token)+')">'+icon("ticket")+' Ver minhas fichas</button>')
+    +(localDemo&&order.status!=="pago"?'<div style="height:10px"></div><button class="btn ghost" style="width:100%" onclick="simulateConfirm('+jsq(order.token)+')"">'+icon("teste")+' Simular confirmação (só teste local)</button>':"")
   );
 }
 function copyText(t){
@@ -1618,7 +2231,7 @@ function markPaid(token){
   if(!(fsPublicMode()&&!fsMode())){openPixScreen(o);toast("Aviso enviado! Aguarde a conferência do caixa.","ok");return}
   ui.busy=true;
   var ref=fs.db.collection("pedidos").doc(token);
-  ref.update({status:"aguardando_conferencia",atualizadoEm:Date.now()})
+  ref.update({status:"aguardando_conferencia",atualizadoEm:Date.now(),atualizadoPor:"cliente"})
     .catch(function(){return ref.set(fsSerialize("orders",o))})
     .then(function(){ui.busy=false;o.syncPending=false;openPixScreen(o);
       toast("Aviso enviado! Aguarde a conferência do caixa.","ok")})
@@ -1654,10 +2267,11 @@ function walletHtml(o){
     +'<p class="small muted">Pedido '+esc(o.code)+" · "+money(o.total)+" · válido até "+fmtDate(o.expiresAt)+(isExpired(o)?' · <b style="color:var(--err)">VENCIDO</b>':"")+'</p>'
     +rows
     +'<p class="center" style="margin-top:10px;font-size:20px"><b>'+saldo+' ficha(s) para retirar</b></p>'
-    +(saldo>0&&o.status==="pago"?'<button class="btn primary big" style="margin-top:12px" onclick="openWalletFull(\''+o.token+'\')">'+icon("qr")+' Vou retirar agora</button>':"")
+    +'<p class="small muted center">Guarde este QR Code como dinheiro: quem mostrar o print dele retira suas fichas até zerar o saldo.</p>'
+    +(saldo>0&&o.status==="pago"?'<button class="btn primary big" style="margin-top:12px" onclick="openWalletFull('+jsq(o.token)+')">'+icon("qr")+' Vou retirar agora</button>':"")
     +(hist?'<h3 style="margin-top:14px">Retiradas</h3>'+hist:"")
-    +'<div class="grid2" style="margin-top:14px"><button class="btn" onclick="shareWallet(\''+o.token+'\')"">'+icon("whatsapp")+' Enviar no WhatsApp</button>'
-    +'<button class="btn" onclick="refreshWallet(\''+o.token+'\')"">'+icon("atualizar")+' Atualizar saldo</button></div>';
+    +'<div class="grid2" style="margin-top:14px"><button class="btn" onclick="shareWallet('+jsq(o.token)+')"">'+icon("whatsapp")+' Enviar no WhatsApp</button>'
+    +'<button class="btn" onclick="refreshWallet('+jsq(o.token)+')"">'+icon("atualizar")+' Atualizar saldo</button></div>';
 }
 function openWallet(token){
   var o=orderByToken(token);if(!o)return toast("Carteira não encontrada.","err");
@@ -1691,13 +2305,13 @@ function closeWalletFull(){
 function shareWallet(token){
   var o=orderByToken(token);if(!o)return;
   var url=state.config.catalogUrl||location.href.split("#")[0];
-  var msg="Minhas fichas VIP Fichas ("+state.config.barName+")\nCódigo: "+o.code+"\nSaldo: "+o.items.map(function(i){return (i.qty-(i.redeemed||0))+"x "+i.name}).join(", ")+"\nCatálogo: "+url;
-  window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank");
+  var msg="Minhas fichas VIP Fichas ("+state.config.barName+")\nCódigo: "+o.code+"\nSaldo: "+o.items.map(function(i){return (i.qty-(i.redeemed||0))+"x "+i.name}).join(", ")+"\nCatálogo: "+url+"\nGuarde o QR Code da carteira: quem mostrar o print retira as fichas.";
+  window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank","noopener");
 }
 function openWalletLookup(){
   var last="";try{last=localStorage.getItem(LS_WALLET)||""}catch(e){}
   openModal(modalHead("Minhas fichas")
-    +(last&&orderByToken(last)?'<button class="btn primary big" onclick="openWallet(\''+last+'\')">Abrir minha última carteira</button><div style="height:12px"></div>':"")
+    +(last&&orderByToken(last)?'<button class="btn primary big" onclick="openWallet('+jsq(last)+')">Abrir minha última carteira</button><div style="height:12px"></div>':"")
     +'<div class="field"><label>Código de 6 dígitos das suas fichas</label><input id="wallet-lookup" class="biginput" inputmode="numeric" placeholder="123456"></div>'
     +'<button class="btn primary big" onclick="lookupWallet()">'+icon("buscar")+' Buscar minhas fichas</button>');
 }
@@ -1764,19 +2378,21 @@ function ordersTable(orders,compact){
     var acoes="";
     if(!compact){
       if(o.status==="aguardando"||o.status==="aguardando_conferencia")
-        acoes+='<button class="btn ok" onclick="adminConfirm(\''+o.token+'\')">'+icon("check")+' Confirmar Pix</button>';
-      acoes+='<button class="btn" onclick="openWallet(\''+o.token+'\')">'+icon("ticket")+' Fichas</button>'
-        +'<button class="btn" onclick="printCoupon(\''+o.token+'\')">'+icon("imprimir")+' Cupom</button>';
+        acoes+='<button class="btn ok" onclick="adminConfirm('+jsq(o.token)+')">'+icon("check")+' Confirmar Pix</button>';
+      acoes+='<button class="btn" onclick="openWallet('+jsq(o.token)+')">'+icon("ticket")+' Fichas</button>'
+        +'<button class="btn" onclick="printCoupon('+jsq(o.token)+')">'+icon("imprimir")+' Cupom</button>';
       if(o.status==="pago")
-        acoes+='<button class="btn" onclick="renewWallet(\''+o.token+'\')">'+icon("atualizar")+' Renovar validade</button>';
+        acoes+='<button class="btn" onclick="renewWallet('+jsq(o.token)+')">'+icon("atualizar")+' Renovar validade</button>';
       if(o.status!=="cancelado"&&o.status!=="estornado")
-        acoes+='<button class="btn danger" onclick="adminCancel(\''+o.token+'\','+(o.status==="pago")+')">'
+        acoes+='<button class="btn danger" onclick="adminCancel('+jsq(o.token)+','+(o.status==="pago")+')">'
           +(o.status==="pago"?"Estornar":"Cancelar")+'</button>';
     }
     return '<article class="ordercard">'
       +'<div class="oc-head"><span class="oc-code">'+esc(o.code)+'</span>'+orderStatusBadge(o)
       +(isExpired(o)?'<span class="badge err">Vencido</span>':"")
       +'<span class="grow"></span><span class="badge orange">'+saldo+' ficha(s) p/ retirar</span></div>'
+      +((o.status==="aguardando"||o.status==="aguardando_conferencia")&&validateOrderForConfirm(o)
+        ?'<div style="margin:8px 0"><span class="badge err" title="'+esc(validateOrderForConfirm(o))+'">'+icon("alerta")+' Preço/saldo divergente — não confirmar</span></div>':"")
       +'<div class="oc-meta"><b style="color:var(--text)">'+esc(o.clientName)+'</b>'
       +(o.table?' · Mesa '+esc(o.table):"")+' · '+fmtDate(o.createdAt)+' · '+esc(o.payment)+'</div>'
       +'<div>'+itens+'</div>'
@@ -1822,7 +2438,7 @@ function viewCaixa(){
     +'<div class="field"><label>WhatsApp (opcional)</label><input id="cx-wa" inputmode="tel" value="'+esc((ui.caixaForm||{}).whatsapp||"")+'" oninput="ui.caixaForm=ui.caixaForm||{};ui.caixaForm.whatsapp=this.value"></div>'
     +'<div class="field"><label>Mesa (opcional)</label><input id="cx-table" inputmode="numeric" value="'+esc((ui.caixaForm||{}).table||"")+'" oninput="ui.caixaForm=ui.caixaForm||{};ui.caixaForm.table=this.value"></div></div>'
     +'<label>Como o cliente pagou?</label><div class="chips">'+[["pix","pix","Pix"],["dinheiro","dinheiro","Dinheiro"],["cartao","cartao","Cartão"]].map(function(p){
-      return '<button class="chip '+(ui.caixaPay===p[0]?"active":"")+'" onclick="ui.caixaPay=\''+p[0]+'\';render()">'+icon(p[1])+p[2]+"</button>"}).join("")+'</div>'
+      return '<button class="chip '+(ui.caixaPay===p[0]?"active":"")+'" onclick="ui.caixaPay='+jsq(p[0])+';render()">'+icon(p[1])+p[2]+"</button>"}).join("")+'</div>'
     +(ui.caixaPay==="dinheiro"?'<div class="field"><label>Valor recebido (para calcular o troco)</label><input id="cx-received" inputmode="decimal" placeholder="Ex.: 50,00" oninput="document.getElementById(\'cx-troco\').textContent=money(Math.max(0,parseMoney(this.value)-'+total+'))"></div><p style="font-size:18px">Troco: <b id="cx-troco">'+money(0)+'</b></p>':"")
     +(items.length?'<h3 style="margin-top:6px">Resumo da venda</h3>'+items.map(function(i){return itemLineHtml(i,{size:"sm",right:'<b style="font-size:18px">'+money(i.price*i.qty)+'</b>'})}).join(""):"")
     +'<div class="row" style="margin-top:12px"><b class="grow" style="font-size:26px">Total: '+money(total)+(count?' <span class="small muted">('+count+' ficha(s))</span>':"")+'</b></div>'
@@ -1835,10 +2451,10 @@ function viewCaixa(){
 function drinkCardCaixa(d){
   var q=ui.caixaQty[d.id]||0,esgotado=d.stock<=0;
   var action=esgotado?'<button class="btn big" disabled>Esgotado</button>'
-    :q<=0?'<button class="btn primary big" aria-label="Adicionar '+esc(d.name)+'" onclick="caixaChange(\''+d.id+'\',1)">'+icon("mais")+' Adicionar</button>'
-    :'<div class="qty"><button onclick="caixaChange(\''+d.id+'\',-1)" aria-label="Tirar uma">'+icon("menos")+'</button><div class="n">'+q+'</div>'
-      +'<button onclick="caixaChange(\''+d.id+'\',1)" '+(q>=d.stock?"disabled":"")+' aria-label="Adicionar mais uma">'+icon("mais")+'</button></div>';
-  return '<div class="drink"><div class="photo">'+(d.photo?'<img src="'+esc(d.photo)+'" alt="Foto de '+esc(d.name)+'" loading="lazy">':drinkIcon(d))+(esgotado?'<div class="esgotado">ESGOTADO</div>':"")+'</div>'
+    :q<=0?'<button class="btn primary big" aria-label="Adicionar '+esc(d.name)+'" onclick="caixaChange('+jsq(d.id)+',1)">'+icon("mais")+' Adicionar</button>'
+    :'<div class="qty"><button onclick="caixaChange('+jsq(d.id)+',-1)" aria-label="Tirar uma">'+icon("menos")+'</button><div class="n">'+q+'</div>'
+      +'<button onclick="caixaChange('+jsq(d.id)+',1)" '+(q>=d.stock?"disabled":"")+' aria-label="Adicionar mais uma">'+icon("mais")+'</button></div>';
+  return '<div class="drink"><div class="photo">'+(safeImgUrl(d.photo)?'<img src="'+esc(safeImgUrl(d.photo))+'" alt="Foto de '+esc(d.name)+'" loading="lazy" referrerpolicy="no-referrer">':drinkIcon(d))+(esgotado?'<div class="esgotado">ESGOTADO</div>':"")+'</div>'
     +'<div class="body"><b>'+esc(d.name)+'</b><div class="small muted">Estoque: '+d.stock+'</div><div class="price">'+money(d.price)+'</div>'
     +'<div style="margin-top:auto;padding-top:8px">'+action+'</div></div></div>';
 }
@@ -1871,7 +2487,7 @@ function submitCaixa(){
         +'<div class="qrbox"><div data-qr="'+esc(order.pixPayload)+'" data-size="250"></div><b style="font-size:26px">'+money(order.total)+'</b><div class="small">'+esc(order.clientName)+" · pedido "+esc(order.code)+'</div></div>'
         +'<div class="field" style="margin-top:12px"><label>Copia e cola</label><textarea rows="3" readonly id="cx-pixcopy">'+esc(order.pixPayload)+'</textarea></div>'
         +'<button class="btn" style="width:100%" onclick="copyText(document.getElementById(\'cx-pixcopy\').value)">'+icon("copiar")+' Copiar código Pix</button><div style="height:10px"></div>'
-        +'<button class="btn ok big" onclick="caixaConfirmPix(\''+order.token+'\')">'+icon("check")+' Pagamento recebido — liberar fichas</button>');
+        +'<button class="btn ok big" onclick="caixaConfirmPix('+jsq(order.token)+')">'+icon("check")+' Pagamento recebido — liberar fichas</button>');
       return null;
     }
     return confirmOrder(order).then(function(){
@@ -1891,7 +2507,7 @@ function caixaConfirmPix(token){
 function afterCaixaSale(order){
   render();
   openModal(modalHead("Fichas liberadas")+walletHtml(order)
-    +'<div style="height:12px"></div><button class="btn primary big" onclick="printCoupon(\''+order.token+'\')"">'+icon("imprimir")+' Imprimir cupom com QR</button>');
+    +'<div style="height:12px"></div><button class="btn primary big" onclick="printCoupon('+jsq(order.token)+')"">'+icon("imprimir")+' Imprimir cupom com QR</button>');
   if(state.config.autoPrint)setTimeout(function(){printCoupon(order.token)},400);
   beep(true);
 }
@@ -1908,8 +2524,8 @@ function prepQueueHtml(){
     +fila.map(function(q){
       return '<div class="queue-row">'+drinkThumb(q)+'<span class="grow"><b style="font-size:19px">'+(q.qty||1)+'x '+esc(q.name)+'</b><div class="small muted">'+esc(q.clientName)+' · código '+esc(q.code)+' · entrou às '+fmtDate(q.createdAt).slice(11)+'</div></span>'
       +'<span class="wait">'+waitLabel(q.createdAt)+'</span>'
-      +'<button class="btn ok" onclick="deliverPrepUi(\''+q.token+'\',\''+q.id+'\')">'+icon("check")+' Pronto — entregar</button>'
-      +'<button class="btn ghost" onclick="removePrepUi(\''+q.token+'\',\''+q.id+'\')">Tirar da fila</button></div>'}).join("")
+      +'<button class="btn ok" onclick="deliverPrepUi('+jsq(q.token)+','+jsq(q.id)+')">'+icon("check")+' Pronto — entregar</button>'
+      +'<button class="btn ghost" onclick="removePrepUi('+jsq(q.token)+','+jsq(q.id)+')">Tirar da fila</button></div>'}).join("")
     +'</div>';
 }
 function deliverPrepUi(token,entryId){
@@ -1932,7 +2548,7 @@ function fastToggleHtml(){
 function fastDrinkBtns(f){
   if(!f.drinks||!f.drinks.length)return "";
   return '<div class="fastbtns" style="margin-top:12px">'+f.drinks.map(function(d){
-    return '<button class="btn" '+(f.queueBusy?"disabled":"")+' onclick="fastQueueDrink(\''+f.token+'\',\''+d.drinkId+'\')">'+icon("drink")+' Mandar para a fila: '+d.qty+'x '+esc(d.name)+'</button>'}).join("")+'</div>';
+    return '<button class="btn" '+(f.queueBusy?"disabled":"")+' onclick="fastQueueDrink('+jsq(f.token)+','+jsq(d.drinkId)+')">'+icon("drink")+' Mandar para a fila: '+d.qty+'x '+esc(d.name)+'</button>'}).join("")+'</div>';
 }
 /* Quantidade maxima selecionavel de um item no dialogo: saldo do item;
    drink de preparo desconta o que ja esta na fila. */
@@ -1976,9 +2592,9 @@ function fastDialogItemsHtml(o,f,readOnly){
     var right;
     if(readOnly)right='<span class="badge orange">Saldo: '+saldo+'</span>';
     else if(max<=0)right='<span class="badge orange">Na fila de preparo</span>';
-    else right='<div class="qty"><button onclick="fastQtyChange(\''+i.drinkId+'\',-1)" '+(q<=0||f.busy?"disabled":"")+' aria-label="Tirar uma de '+esc(i.name)+'">'+icon("menos")+'</button>'
+    else right='<div class="qty"><button onclick="fastQtyChange('+jsq(i.drinkId)+',-1)" '+(q<=0||f.busy?"disabled":"")+' aria-label="Tirar uma de '+esc(i.name)+'">'+icon("menos")+'</button>'
       +'<div class="n">'+q+'</div>'
-      +'<button onclick="fastQtyChange(\''+i.drinkId+'\',1)" '+(q>=max||f.busy?"disabled":"")+' aria-label="Adicionar uma de '+esc(i.name)+'">'+icon("mais")+'</button></div>';
+      +'<button onclick="fastQtyChange('+jsq(i.drinkId)+',1)" '+(q>=max||f.busy?"disabled":"")+' aria-label="Adicionar uma de '+esc(i.name)+'">'+icon("mais")+'</button></div>';
     return '<div class="fd-row'+(q>0?" sel":"")+'">'+thumb+'<span class="grow"><span class="nm">'+esc(i.name)+'</span>'+badges
       +'<div class="small muted">Saldo: '+saldo+' de '+i.qty+(prep?" · vai para a fila ao liberar":"")+'</div></span>'+right+'</div>';
   }).join("");
@@ -2025,7 +2641,7 @@ function fastScreenHtml(){
     +'</div>'
     +(o2&&o2.items&&o2.items.length?'<div class="fd-items">'+fastDialogItemsHtml(o2,f,true)+'</div>':"")
     +'<div class="fd-foot"><div class="fastbtns">'
-    +(f.token?'<button class="btn" onclick="fastViewBalance(\''+f.token+'\')">Ver saldo</button>':"")
+    +(f.token?'<button class="btn" onclick="fastViewBalance('+jsq(f.token)+')">Ver saldo</button>':"")
     +'<button class="btn cancelar" onclick="fastCancel()">'+icon("fechar")+' Cancelar</button></div>'
     +'<div class="fd-note">Nada foi baixado.</div></div>');
 }
@@ -2035,7 +2651,7 @@ function fastBarHtml(){
   return '<div class="fastbar"><span class="grow"><b>Última: '+esc(f.summary||("1x "+f.drinkName))+'</b><div class="small muted">'+esc(f.clientName)+' · saldo '+f.saldo+'</div></span>'
     +(f.drinkId?'<button class="btn ok" onclick="fastPlusOne()">+1</button>':"")
     +'<button class="btn" onclick="fastUndo()">'+icon("atualizar")+' Desfazer</button>'
-    +'<button class="btn" onclick="fastViewBalance(\''+f.token+'\')">Ver saldo</button></div>';
+    +'<button class="btn" onclick="fastViewBalance('+jsq(f.token)+')">Ver saldo</button></div>';
 }
 function toggleBmAlt(){ui.bmAltOpen=!ui.bmAltOpen;render();
   if(ui.bmAltOpen){var el=$("bm-code");if(el)el.focus()}}
@@ -2264,7 +2880,7 @@ function barmanWalletHtml(o){
   var rows=sortedWalletItems(o.items).map(function(i){var saldo=i.qty-(i.redeemed||0),q=ui.barmanQty[i.drinkId]||0;
     if(saldo<=0)return itemLineHtml(i,{zero:true,sub:"Saldo: 0 de "+i.qty,right:'<span class="badge">Retirado</span>'});
     return '<div class="itemline">'+drinkThumb(i)+'<span class="grow"><span class="nm">'+esc(i.name)+'</span><div class="small muted">Saldo: '+saldo+" de "+i.qty+'</div></span>'
-      +'<div class="qty" style="margin:0;padding:0"><button onclick="barmanQtyChange(\''+i.drinkId+'\',-1)" aria-label="Tirar uma">'+icon("menos")+'</button><div class="n" style="min-width:38px">'+q+'</div><button onclick="barmanQtyChange(\''+i.drinkId+'\',1)" aria-label="Adicionar uma">'+icon("mais")+'</button></div></div>'}).join("");
+      +'<div class="qty" style="margin:0;padding:0"><button onclick="barmanQtyChange('+jsq(i.drinkId)+',-1)" aria-label="Tirar uma">'+icon("menos")+'</button><div class="n" style="min-width:38px">'+q+'</div><button onclick="barmanQtyChange('+jsq(i.drinkId)+',1)" aria-label="Adicionar uma">'+icon("mais")+'</button></div></div>'}).join("");
   return '<div class="card" style="border:2px solid var(--orange)"><div class="row"><h3 class="grow" style="margin:0">'+esc(o.clientName)+(o.table?" · Mesa "+esc(o.table):"")+'</h3><span class="badge orange">código '+esc(o.code)+'</span>'
     +'<button class="iconbtn" onclick="ui.barmanOrder=null;ui.barmanQty={};render()" aria-label="Fechar carteira">'+icon("fechar")+'</button></div>'
     +'<p class="wallet-saldo">'+orderBalance(o)+' ficha(s) para retirar</p>'
@@ -2297,7 +2913,7 @@ function barmanLookup(){
   var name=norm(($("bm-name")||{}).value||"");
   if(name){var list=byNewest(state.orders.filter(function(x){return norm(x.clientName).indexOf(name)>=0})).slice(0,10);
     $("bm-results").innerHTML=list.length?list.map(function(x){
-      return '<div class="row" style="margin-top:8px"><span class="grow"><b>'+esc(x.clientName)+'</b> · '+esc(x.code)+" · saldo "+orderBalance(x)+'</span>'+orderStatusBadge(x)+'<button class="btn small primary" onclick="barmanOpenDialog(\''+x.token+'\')">Abrir itens</button></div>'}).join("")
+      return '<div class="row" style="margin-top:8px"><span class="grow"><b>'+esc(x.clientName)+'</b> · '+esc(x.code)+" · saldo "+orderBalance(x)+'</span>'+orderStatusBadge(x)+'<button class="btn small primary" onclick="barmanOpenDialog('+jsq(x.token)+')">Abrir itens</button></div>'}).join("")
       :'<p class="muted" style="margin-top:8px">Nenhum cliente encontrado.</p>';return}
   toast("Digite o código de 6 dígitos ou o nome do cliente.","err");
 }
@@ -2341,8 +2957,8 @@ function viewBebidas(){
       +'<td>'+esc(cat?cat.name:"—")+'<div>'+(needsPrep(d)?'<span class="badge warn">Precisa preparar</span>':'<span class="badge ok">Pronta</span>')+'</div></td><td><b>'+money(d.price)+'</b></td><td>'+(d.cost?money(d.cost):"—")+'</td>'
       +'<td>'+d.stock+(d.stock<=(d.minStock||0)?' <span class="badge err">baixo</span>':"")+'</td>'
       +'<td>'+(d.active===false?'<span class="badge err">Inativa</span>':d.stock<=0?'<span class="badge warn">Esgotada</span>':'<span class="badge ok">À venda</span>')+'</td>'
-      +'<td><div class="row"><button class="btn small" onclick="editDrink(\''+d.id+'\')">'+icon("editar")+' Editar</button>'
-      +'<button class="btn small danger" onclick="deleteDrink(\''+d.id+'\')">'+icon("excluir")+' Excluir</button></div></td></tr>'}).join("")
+      +'<td><div class="row"><button class="btn small" onclick="editDrink('+jsq(d.id)+')">'+icon("editar")+' Editar</button>'
+      +'<button class="btn small danger" onclick="deleteDrink('+jsq(d.id)+')">'+icon("excluir")+' Excluir</button></div></td></tr>'}).join("")
     +'</table></div></div>';
 }
 function editDrink(id){
@@ -2351,12 +2967,12 @@ function editDrink(id){
   openModal(modalHead(id?"Editar bebida":"Nova bebida")
     +'<div class="field"><label>Nome *</label><input id="dr-name" value="'+esc(d.name)+'"></div>'
     +'<div class="grid2"><div class="field"><label>Categoria</label><select id="dr-cat">'
-    +state.categories.map(function(c){return '<option value="'+c.id+'" '+(c.id===d.categoryId?"selected":"")+'>'+esc(c.name)+"</option>"}).join("")+'</select></div>'
+    +state.categories.map(function(c){return '<option value="'+esc(c.id)+'" '+(c.id===d.categoryId?"selected":"")+'>'+esc(c.name)+"</option>"}).join("")+'</select></div>'
     +'<div class="field"><label>Ícone (se não tiver foto)</label><select id="dr-icon">'+iconOptions(drinkIconName(d))+'</select></div></div>'
     +'<div class="field"><label>Descrição</label><input id="dr-desc" value="'+esc(d.description||"")+'" placeholder="Ex.: garrafa 330ml bem gelada"></div>'
-    +'<div class="grid3"><div class="field"><label>Preço de venda (R$) *</label><input id="dr-price" inputmode="decimal" value="'+(d.price===""?"":String(d.price).replace(".",","))+'"></div>'
-    +'<div class="field"><label>Custo (R$, opcional)</label><input id="dr-cost" inputmode="decimal" value="'+(d.cost?String(d.cost).replace(".",","):"")+'"></div>'
-    +'<div class="field"><label>Estoque mínimo (alerta)</label><input id="dr-min" inputmode="numeric" value="'+(d.minStock||0)+'"></div></div>'
+    +'<div class="grid3"><div class="field"><label>Preço de venda (R$) *</label><input id="dr-price" inputmode="decimal" value="'+esc(d.price===""?"":String(d.price).replace(".",","))+'"></div>'
+    +'<div class="field"><label>Custo (R$, opcional)</label><input id="dr-cost" inputmode="decimal" value="'+esc(d.cost?String(d.cost).replace(".",","):"")+'"></div>'
+    +'<div class="field"><label>Estoque mínimo (alerta)</label><input id="dr-min" inputmode="numeric" value="'+esc(d.minStock||0)+'"></div></div>'
     +(id?"":'<div class="field"><label>Estoque inicial</label><input id="dr-stock" inputmode="numeric" value="0"></div>')
     +'<div class="field"><label>Foto da bebida (opcional)</label>'
     +'<div class="photo-drop"><div id="dr-photo-preview">'+drinkPhotoPreviewHtml(d.photo,d)+'</div>'
@@ -2380,9 +2996,12 @@ function saveDrink(){
   d.description=$("dr-desc").value.trim();d.price=price;d.cost=parseMoney($("dr-cost").value);
   d.minStock=clampInt($("dr-min").value,0,1000000);
   var photoUrl=($("dr-photo-url")||{}).value?$("dr-photo-url").value.trim():"";
-  d.photo=photoUrl||ui._drinkPhoto||"";d.active=$("dr-active").checked;d.prep=$("dr-prep").checked;
+  if(photoUrl&&!safeImgUrl(photoUrl))
+    return toast("Link de foto inválido: use um endereço https:// de imagem (http:// não é aceito).","err");
+  d.photo=photoUrl||safeImgUrl(ui._drinkPhoto)||"";d.active=$("dr-active").checked;d.prep=$("dr-prep").checked;
   if(!existing){state.drinks.push(d);
-    if(d.stock>0)state.movements.unshift({id:uid("mov_"),drinkId:d.id,drinkName:d.name,type:"entrada",qty:d.stock,reason:"Estoque inicial",operator:operatorName(),createdAt:Date.now(),balanceAfter:d.stock});}
+    if(d.stock>0){var mov0={id:uid("mov_"),drinkId:d.id,drinkName:d.name,type:"entrada",qty:d.stock,reason:"Estoque inicial",operator:operatorName(),createdAt:Date.now(),balanceAfter:d.stock};
+      state.movements.unshift(mov0);fsCreateDoc("movements",mov0);}}
   save();closeModal();toast("Bebida salva.","ok");
 }
 function deleteDrink(id){
@@ -2397,17 +3016,19 @@ function deleteDrink(id){
 function photoScale(w,h,max){return Math.min(1,(max||480)/Math.max(w,h))}
 function readPhoto(input,cb,max,quality){
   var file=input.files&&input.files[0];if(!file)return;
+  if(file.type&&file.type.indexOf("image/")!==0)return toast("Escolha um arquivo de imagem (foto).","err");
+  if(file.size>8*1024*1024)return toast("Foto muito grande (máximo 8 MB). Escolha outra foto.","err");
   var reader=new FileReader();
   reader.onload=function(){var img=new Image();img.onload=function(){
     var scale=photoScale(img.width,img.height,max);
     var canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
     canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
     cb(canvas.toDataURL("image/jpeg",quality||0.82));
-  };img.src=reader.result};
+  };img.onerror=function(){toast("Não consegui ler essa foto. Tente outra imagem.","err")};img.src=reader.result};
   reader.readAsDataURL(file);
 }
 function drinkPhotoPreviewHtml(photo,d){
-  if(photo)return '<img class="thumb" src="'+esc(photo)+'" alt="Prévia da foto da bebida">';
+  var fotoOk=safeImgUrl(photo);if(fotoOk)return '<img class="thumb" src="'+esc(fotoOk)+'" alt="Prévia da foto da bebida">';
   return '<span class="thumb" aria-hidden="true">'+drinkIcon(d||{icon:"cerveja"})+'</span>';
 }
 function refreshDrinkPhotoPreview(){
@@ -2420,8 +3041,8 @@ function viewCategorias(){
     +state.categories.map(function(c){var n=state.drinks.filter(function(d){return d.categoryId===c.id}).length;
       return '<tr><td><b>'+catIcon(c)+" "+esc(c.name)+'</b></td><td>'+n+'</td><td>'+(catNeedsPrep(c)?'<span class="badge warn">Precisa preparar</span>':'<span class="badge ok">Pronta</span>')+'</td>'
       +'<td>'+(c.active===false?'<span class="badge err">Oculta</span>':'<span class="badge ok">Visível</span>')+'</td>'
-      +'<td><div class="row"><button class="btn small" onclick="editCat(\''+c.id+'\')">'+icon("editar")+' Editar</button>'
-      +'<button class="btn small danger" onclick="deleteCat(\''+c.id+'\')">'+icon("excluir")+' Excluir</button></div></td></tr>'}).join("")
+      +'<td><div class="row"><button class="btn small" onclick="editCat('+jsq(c.id)+')">'+icon("editar")+' Editar</button>'
+      +'<button class="btn small danger" onclick="deleteCat('+jsq(c.id)+')">'+icon("excluir")+' Excluir</button></div></td></tr>'}).join("")
     +'</table></div></div>';
 }
 function editCat(id){
@@ -2456,9 +3077,9 @@ function viewEstoque(){
     +'<div class="card section"><div class="tablewrap"><table><tr><th>Bebida</th><th>Saldo</th><th>Mínimo</th><th>Situação</th><th>Movimentar</th></tr>'
     +list.map(function(d){return '<tr><td><div class="row" style="flex-wrap:nowrap">'+drinkThumb(d,"sm")+'<b>'+esc(d.name)+'</b></div></td><td><b>'+d.stock+'</b></td><td>'+(d.minStock||0)+'</td>'
       +'<td>'+(d.stock<=0?'<span class="badge err">Esgotado</span>':d.stock<=(d.minStock||0)?'<span class="badge warn">Baixo</span>':'<span class="badge ok">OK</span>')+'</td>'
-      +'<td><div class="row"><button class="btn small ok" onclick="stockMove(\''+d.id+'\',\'entrada\')">'+icon("mais")+' Entrada</button>'
-      +'<button class="btn small" onclick="stockMove(\''+d.id+'\',\'saida\')">'+icon("menos")+' Saída</button>'
-      +'<button class="btn small" onclick="stockMove(\''+d.id+'\',\'ajuste\')">'+icon("ajustes")+' Ajuste</button></div></td></tr>'}).join("")
+      +'<td><div class="row"><button class="btn small ok" onclick="stockMove('+jsq(d.id)+',\'entrada\')">'+icon("mais")+' Entrada</button>'
+      +'<button class="btn small" onclick="stockMove('+jsq(d.id)+',\'saida\')">'+icon("menos")+' Saída</button>'
+      +'<button class="btn small" onclick="stockMove('+jsq(d.id)+',\'ajuste\')">'+icon("ajustes")+' Ajuste</button></div></td></tr>'}).join("")
     +'</table></div></div>'
     +'<div class="card section"><h3>'+icon("lista")+' Histórico de movimentações</h3>'
     +(state.movements.length?'<div class="tablewrap"><table><tr><th>Data</th><th>Bebida</th><th>Tipo</th><th>Qtd</th><th>Saldo após</th><th>Motivo</th><th>Operador</th></tr>'
@@ -2482,7 +3103,16 @@ function saveStockMove(){
   if(type!=="ajuste"&&qty<=0)return toast("Informe a quantidade.","err");
   if(d.stock+delta<0)return toast("Saldo não pode ficar negativo.","err");
   d.stock+=delta;
-  state.movements.unshift({id:uid("mov_"),drinkId:d.id,drinkName:d.name,type:type,qty:delta,reason:reason,operator:operatorName(),createdAt:Date.now(),balanceAfter:d.stock});
+  var mov={id:uid("mov_"),drinkId:d.id,drinkName:d.name,type:type,qty:delta,reason:reason,operator:operatorName(),createdAt:Date.now(),balanceAfter:d.stock};
+  state.movements.unshift(mov);
+  if(fsMode()){
+    /* Só o campo stock sobe (sem reenviar preço/foto velhos). */
+    fs.db.collection("bebidas").doc(String(d.id))
+      .set({stock:d.stock,atualizadoEm:Date.now(),atualizadoPor:operatorName()},{merge:true})
+      .then(function(){shadowSet("drinks",d)})
+      .catch(function(e){toast("Firestore: "+fsErr(e),"err")});
+    fsCreateDoc("movements",mov);
+  }
   save();closeModal();toast("Estoque atualizado: "+d.name+" = "+d.stock,"ok");
 }
 /* ---------- clientes ---------- */
@@ -2497,22 +3127,21 @@ function viewClientes(){
     +'<div class="toolbar"><input placeholder="Buscar por nome ou WhatsApp…" value="'+esc(ui.clientSearch)+'" oninput="ui.clientSearch=this.value;renderKeep(this)"></div>'
     +'<div class="card"><div class="tablewrap"><table><tr><th>Cliente</th><th>WhatsApp</th><th>Pedidos</th><th>Total gasto</th><th>Fichas pendentes</th><th>Status</th><th>Ações</th></tr>'
     +(list.length?list.map(function(c){var s=clientStats(c);
-      return '<tr><td><b>'+esc(c.name)+'</b>'+(c.cpf?'<div class="small muted">CPF '+esc(c.cpf)+"</div>":"")+'</td>'
-      +'<td>'+(c.whatsapp?'<a href="https://wa.me/55'+onlyDigits(c.whatsapp)+'" target="_blank">'+esc(c.whatsapp)+"</a>":"—")+'</td>'
+      return '<tr><td><b>'+esc(c.name)+'</b></td>'
+      +'<td>'+(c.whatsapp?'<a href="https://wa.me/55'+onlyDigits(c.whatsapp)+'" target="_blank" rel="noopener noreferrer">'+esc(c.whatsapp)+"</a>":"—")+'</td>'
       +'<td>'+s.orders.length+'</td><td><b>'+money(s.gasto)+'</b></td><td>'+s.pendentes+'</td>'
       +'<td>'+(c.blocked?'<span class="badge err">Bloqueado</span>':'<span class="badge ok">Ativo</span>')+'</td>'
-      +'<td><div class="row"><button class="btn small" onclick="clientHistory(\''+c.id+'\')">'+icon("lista")+' Histórico</button>'
-      +'<button class="btn small" onclick="editClient(\''+c.id+'\')">'+icon("editar")+' Editar</button>'
-      +'<button class="btn small '+(c.blocked?"ok":"danger")+'" onclick="toggleBlockClient(\''+c.id+'\')">'+(c.blocked?"Desbloquear":"Bloquear")+'</button></div></td></tr>'}).join("")
+      +'<td><div class="row"><button class="btn small" onclick="clientHistory('+jsq(c.id)+')">'+icon("lista")+' Histórico</button>'
+      +'<button class="btn small" onclick="editClient('+jsq(c.id)+')">'+icon("editar")+' Editar</button>'
+      +'<button class="btn small '+(c.blocked?"ok":"danger")+'" onclick="toggleBlockClient('+jsq(c.id)+')">'+(c.blocked?"Desbloquear":"Bloquear")+'</button></div></td></tr>'}).join("")
       :'<tr><td colspan="7" class="muted">Nenhum cliente ainda. Eles entram sozinhos ao comprar pelo catálogo ou caixa.</td></tr>')
     +'</table></div></div>';
 }
 function editClient(id){
-  var c=id?clientById(id):{name:"",whatsapp:"",cpf:"",email:"",notes:""};ui.editingClient=id||"novo";
+  var c=id?clientById(id):{name:"",whatsapp:"",email:"",notes:""};ui.editingClient=id||"novo";
   openModal(modalHead(id?"Editar cliente":"Novo cliente")
     +'<div class="field"><label>Nome *</label><input id="cl-name" value="'+esc(c.name)+'"></div>'
-    +'<div class="grid2"><div class="field"><label>WhatsApp</label><input id="cl-wa" inputmode="tel" value="'+esc(c.whatsapp||"")+'"></div>'
-    +'<div class="field"><label>CPF</label><input id="cl-cpf" inputmode="numeric" value="'+esc(c.cpf||"")+'"></div></div>'
+    +'<div class="field"><label>WhatsApp</label><input id="cl-wa" inputmode="tel" value="'+esc(c.whatsapp||"")+'"></div>'
     +'<div class="field"><label>E-mail</label><input id="cl-email" type="email" value="'+esc(c.email||"")+'"></div>'
     +'<div class="field"><label>Observações</label><textarea id="cl-notes" rows="2">'+esc(c.notes||"")+'</textarea></div>'
     +'<button class="btn primary big" onclick="saveClient()">'+icon("salvar")+' Salvar cliente</button>');
@@ -2521,7 +3150,7 @@ function saveClient(){
   var name=$("cl-name").value.trim();if(!name)return toast("Digite o nome do cliente.","err");
   var id=ui.editingClient==="novo"?uid("cli_"):ui.editingClient;
   var c=clientById(id)||{id:id,blocked:false,createdAt:Date.now()};
-  c.name=name;c.whatsapp=$("cl-wa").value.trim();c.cpf=$("cl-cpf").value.trim();c.email=$("cl-email").value.trim();c.notes=$("cl-notes").value.trim();
+  c.name=name;c.whatsapp=$("cl-wa").value.trim();c.email=$("cl-email").value.trim();c.notes=$("cl-notes").value.trim();
   if(!clientById(id))state.clients.push(c);
   save();closeModal();toast("Cliente salvo.","ok");
 }
@@ -2542,7 +3171,7 @@ function viewPedidos(){
     return true;
   });
   return '<h2>'+icon("ticket")+' Pedidos</h2>'
-    +'<div class="chips">'+filters.map(function(f){return '<button class="chip '+(ui.orderFilter===f[0]?"active":"")+'" onclick="ui.orderFilter=\''+f[0]+'\';render()">'+f[1]+"</button>"}).join("")+'</div>'
+    +'<div class="chips">'+filters.map(function(f){return '<button class="chip '+(ui.orderFilter===f[0]?"active":"")+'" onclick="ui.orderFilter='+jsq(f[0])+';render()">'+f[1]+"</button>"}).join("")+'</div>'
     +'<div class="toolbar"><input placeholder="Buscar cliente, código ou WhatsApp…" value="'+esc(ui.orderSearch)+'" oninput="ui.orderSearch=this.value;renderKeep(this)"></div>'
     +'<div class="card">'+ordersTable(list,false)+'</div>';
 }
@@ -2580,7 +3209,7 @@ function reportData(day){
 function viewRelatorios(){
   var r=reportData(ui.reportDay);
   return '<h2>'+icon("grafico")+' Relatórios e fechamento</h2>'
-    +'<div class="toolbar"><input type="date" value="'+ui.reportDay+'" onchange="ui.reportDay=this.value;render()">'
+    +'<div class="toolbar"><input type="date" value="'+esc(ui.reportDay)+'" onchange="ui.reportDay=this.value;render()">'
     +'<button class="btn" onclick="shareClosing()">'+icon("whatsapp")+' Enviar no WhatsApp</button>'
     +'<button class="btn" onclick="printClosing()">'+icon("imprimir")+' Imprimir fechamento</button></div>'
     +'<div class="stats">'
@@ -2608,7 +3237,7 @@ function closingText(){
   Object.keys(r.porBebida).forEach(function(k){lines.push(k+": "+r.porBebida[k].qty+"x ("+money(r.porBebida[k].valor)+")")});
   return lines.join("\n");
 }
-function shareClosing(){window.open("https://wa.me/?text="+encodeURIComponent(closingText()),"_blank")}
+function shareClosing(){window.open("https://wa.me/?text="+encodeURIComponent(closingText()),"_blank","noopener")}
 function printClosing(){printHtml('<pre style="font:14px monospace;white-space:pre-wrap">'+esc(closingText())+"</pre>")}
 /* ---------- cupom 80/58mm ---------- */
 function printHtml(inner){
@@ -2658,8 +3287,8 @@ function viewUsuarios(){
       +'<td><span class="badge orange">'+esc(u.role)+'</span></td>'
       +'<td class="small">'+(u.role==="Administrador"?"Todos":(u.perms||[]).length+" módulo(s)")+'</td>'
       +'<td>'+(u.active?'<span class="badge ok">Ativo</span>':'<span class="badge err">Inativo</span>')+'</td>'
-      +'<td><div class="row"><button class="btn small" onclick="editUser(\''+key+'\')">'+icon("editar")+' Editar</button>'
-      +'<button class="btn small danger" '+(prot?'disabled title="'+esc(prot)+'"':"")+' onclick="deleteUser(\''+key+'\')">'+icon("excluir")+' Excluir</button>'
+      +'<td><div class="row"><button class="btn small" onclick="editUser('+jsq(key)+')">'+icon("editar")+' Editar</button>'
+      +'<button class="btn small danger" '+(prot?'disabled title="'+esc(prot)+'"':"")+' onclick="deleteUser('+jsq(key)+')">'+icon("excluir")+' Excluir</button>'
       +'</div></td></tr>'}).join("")
     +'</table></div></div>';
 }
@@ -2677,7 +3306,7 @@ function editUser(id){
   if(naNuvem&&!souEu){
     campoSenha='<div class="field"><label>Senha</label>'
       +'<p class="small muted" style="margin:6px 0">A senha de outro usuário não pode ser trocada por aqui. Envie o link de recuperação para o e-mail dele:</p>'
-      +'<button type="button" class="btn" onclick="sendUserPasswordReset(\''+esc(u.email)+'\')">'+icon("enviar")+' Enviar recuperação de senha</button></div>';
+      +'<button type="button" class="btn" onclick="sendUserPasswordReset('+jsq(u.email)+')">'+icon("enviar")+' Enviar recuperação de senha</button></div>';
   }else{
     campoSenha='<div class="field"><label>'+(raw?(souEu?"Nova senha (vazio = manter)":"Nova senha (vazio = manter)"):"Senha * (mínimo 6)")+'</label>'
       +'<input id="us-pass" type="password" autocomplete="new-password"></div>';
@@ -2687,7 +3316,7 @@ function editUser(id){
     +'<div class="grid2"><div class="field"><label>E-mail *</label><input id="us-email" type="email" value="'+esc(u.email||"")+'" '+(naNuvem?'disabled title="O e-mail de login não pode ser trocado aqui"':"")+'>'
     +(naNuvem?'<div class="small muted">O e-mail de login não muda por aqui. Para trocar, crie um usuário novo com o e-mail certo e desative este.</div>':"")+'</div>'
     +'<div class="field"><label>WhatsApp</label><input id="us-wa" inputmode="tel" value="'+esc(u.whatsapp||"")+'"></div></div>'
-    +'<div class="grid2"><div class="field"><label>Cargo</label><select id="us-role" onchange="ui._userPerms=ROLE_PERMS[this.value].slice();editUserKeep(\''+(id||"")+'\')">'
+    +'<div class="grid2"><div class="field"><label>Cargo</label><select id="us-role" onchange="ui._userPerms=ROLE_PERMS[this.value].slice();editUserKeep('+jsq((id||""))+')">'
     +Object.keys(ROLE_PERMS).map(function(r){return '<option '+(r===u.role?"selected":"")+">"+r+"</option>"}).join("")+'</select></div>'
     +campoSenha+'</div>'
     +'<label>Permissões por módulo</label><div class="grid2">'
@@ -2859,7 +3488,7 @@ function viewConfig(){
     +'<div class="field"><label>WhatsApp do bar</label><input id="cfg-wa" inputmode="tel" value="'+esc(c.whatsapp||"")+'"></div></div>'
     +'<div class="field"><label>Endereço</label><input id="cfg-address" value="'+esc(c.address||"")+'"></div>'
     +'<div class="field"><label>Logo do bar (opcional)</label><input type="file" accept="image/*" onchange="readPhoto(this,function(url){ui._logo=url;toast(\'Logo carregada — toque em Salvar\',\'ok\')})">'
-    +(c.logo?'<div style="margin-top:8px"><img class="thumb" src="'+c.logo+'" alt=""> <button class="btn small" onclick="ui._logo=\'\';toast(\'Logo removida ao salvar\')">Remover logo</button></div>':"")+'</div>'
+    +(safeImgUrl(c.logo)?'<div style="margin-top:8px"><img class="thumb" src="'+esc(safeImgUrl(c.logo))+'" alt=""> <button class="btn small" onclick="ui._logo=\'\';toast(\'Logo removida ao salvar\')">Remover logo</button></div>':"")+'</div>'
     +'<div class="field"><label>Link público do catálogo</label><input id="cfg-catalog" value="'+esc(c.catalogUrl||"")+'"></div></div>'
     +'<div class="card section"><h3>'+icon("pix")+' Pagamento Pix</h3>'
     +'<p class="small muted">Nesta fase o Pix é <b>estático</b>: o QR Code sai com valor exato e descrição, o cliente toca em “Já paguei” e o <b>caixa confere e confirma</b> no backend. Confirmação automática entra numa fase futura com provedor Pix.</p>'
@@ -2888,11 +3517,15 @@ function viewConfig(){
     +'<button class="btn" onclick="copyText(FIRESTORE_RULES)">'+icon("copiar")+' Copiar regras de segurança</button>'
     +'<button class="btn ghost" onclick="resetFirebaseConfig()">'+icon("voltar")+' Voltar à configuração padrão (vipfichas-990f4)</button></div>'
     +'<div class="field" style="margin-top:14px"><label>Regras de segurança (firestore.rules)</label><pre class="rules">'+esc(FIRESTORE_RULES)+'</pre></div></div>'
+    +'<div class="card section"><h3>'+icon("cadeado")+' Segurança, backup e alertas (console Firebase)</h3>'
+    +'<p class="small muted">Estes itens só o dono liga no <b>console.firebase.google.com</b> (projeto vipfichas-990f4), um de cada vez e testando depois: <b>1)</b> publicar as regras de segurança novas (botão acima); <b>2)</b> App Check com reCAPTCHA — primeiro sem fiscalização (monitorar), só depois exigir; <b>3)</b> backup automático do Firestore (PITR/exportação agendada, pode exigir plano Blaze) e um teste de restauração; <b>4)</b> alertas de cota/orçamento para spam não virar custo surpresa; <b>5)</b> Authentication só com e-mail/senha e domínios autorizados restritos; <b>6)</b> verificação em duas etapas no GitHub e no Google.</p>'
+    +'<div class="field"><label>Chave do App Check (reCAPTCHA, opcional)</label><input id="cfg-appcheck" value="'+esc(c.appCheckSiteKey||"")+'" placeholder="Vazio = App Check desligado"></div>'
+    +'<p class="small muted">Cole a chave só depois de cadastrar o app no App Check do console. Sem chave, nada muda no sistema nem no catálogo.</p></div>'
     +'<div class="card section"><h3>'+icon("salvar")+' Backup e dados de teste</h3>'
     +'<div class="row"><button class="btn" onclick="exportBackup()">'+icon("baixar")+' Exportar backup (JSON)</button>'
     +'<label class="btn" style="margin:0">'+icon("enviar")+' Importar backup<input type="file" accept="application/json" style="display:none" onchange="importBackup(this)"></label>'
     +'<button class="btn danger" onclick="clearTestData()">'+icon("excluir")+' Limpar pedidos/resgates de teste</button></div>'
-    +'<p class="small muted">Limpar dados de teste apaga pedidos, carteiras, resgates e movimentações deste aparelho, mantendo bebidas, categorias, clientes, usuários e configurações.</p></div>';
+    +'<p class="small muted">O backup exportado não leva senhas, tokens de carteira nem CPF. Limpar dados de teste apaga pedidos, carteiras, resgates e movimentações deste aparelho, mantendo bebidas, categorias, clientes, usuários e configurações.</p></div>';
 }
 function testPix(){
   var payload=pixPayload({key:$("cfg-pixkey").value.trim(),amount:1,receiver:$("cfg-pixreceiver").value,city:$("cfg-pixcity").value,description:"TESTE VIP FICHAS",txid:"TESTE"});
@@ -2906,7 +3539,10 @@ function saveConfig(){
   var c=state.config;
   c.barName=$("cfg-bar").value.trim()||"Meu Bar";c.whatsapp=$("cfg-wa").value.trim();c.address=$("cfg-address").value.trim();
   c.catalogUrl=$("cfg-catalog").value.trim();
-  if(ui._logo!==undefined){c.logo=ui._logo;ui._logo=undefined}
+  if(c.catalogUrl&&!/^https:\/\/[^\s"'<>]+$/.test(c.catalogUrl))
+    return toast("Link do catálogo inválido: use um endereço https:// completo.","err");
+  if($("cfg-appcheck"))c.appCheckSiteKey=$("cfg-appcheck").value.trim();
+  if(ui._logo!==undefined){c.logo=safeImgUrl(ui._logo);ui._logo=undefined}
   c.pixKey=$("cfg-pixkey").value.trim();c.pixReceiver=$("cfg-pixreceiver").value.trim()||"RECEBEDOR";c.pixCity=$("cfg-pixcity").value.trim()||"BRASIL";
   c.validityHours=clampInt($("cfg-validity").value,1,8760);c.printWidth=$("cfg-print").value;c.theme=$("cfg-theme").value;c.autoPrint=$("cfg-autoprint").checked;
   save();render();toast("Configurações salvas.","ok");
@@ -2923,8 +3559,22 @@ function saveFirebaseConfig(){
   if(ativo){checkFirestoreSetup(true)}
   else{fs.error="";render();toast("Firestore desligado: modo local neste aparelho.","ok")}
 }
+/* Backup exportado NÃO leva senha/hash, token de carteira, CPF nem a
+   configuração do Firebase: arquivo vazado não vira chave do bar.
+   Carteiras restauradas ganham QR novo (o print antigo não vale). */
+function backupData(){
+  var data=JSON.parse(JSON.stringify(state));
+  data._aviso="Backup VIP Fichas sem senhas, tokens de carteira e CPF. Guarde em lugar seguro: tem dados de clientes e vendas.";
+  if(data.config)delete data.config.firebaseConfig;
+  (data.users||[]).forEach(function(u){delete u.passHash;delete u.salt});
+  (data.clients||[]).forEach(function(c){delete c.cpf});
+  (data.orders||[]).forEach(function(o){delete o.token;delete o.cpf;delete o.pixPayload;
+    delete o.redeemKeys;delete o.confirmKey;delete o.syncPending});
+  return data;
+}
 function exportBackup(){
-  var blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+  if(!confirm("Exportar backup? O arquivo não leva senhas nem tokens de carteira, mas tem dados de clientes e vendas: guarde em lugar seguro."))return;
+  var blob=new Blob([JSON.stringify(backupData(),null,2)],{type:"application/json"});
   var a=document.createElement("a");a.href=URL.createObjectURL(blob);
   a.download="vip-fichas-backup-"+todayKey()+".json";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
 }
@@ -2933,9 +3583,14 @@ function importBackup(input){
   var reader=new FileReader();
   reader.onload=function(){try{var s=JSON.parse(reader.result);
     if(!s||!s.config||!Array.isArray(s.drinks))throw new Error("arquivo inválido");
-    if(!confirm("Importar o backup e substituir os dados atuais deste aparelho?"))return;
+    if(!confirm("Importar o backup e substituir os dados atuais deste aparelho? Carteiras restauradas ganham QR novo."))return;
+    delete s._aviso;
+    if(s.config)delete s.config.firebaseConfig;
+    (s.users||[]).forEach(function(u){delete u.passHash;delete u.salt});
+    (s.clients||[]).forEach(function(c){delete c.cpf});
+    (s.orders||[]).forEach(function(o){o.token=uid("");delete o.cpf;o.syncPending=false});
     state=Object.assign(seedState(),s);state.config=migrateConfig(Object.assign(seedState().config,s.config));state.users=normalizeUsers(state.users);save();render();toast("Backup importado.","ok");
-  }catch(e){toast("Backup inválido: "+e.message,"err")}};
+  }catch(e){toast("Backup inválido: confira se é o arquivo JSON exportado pelo VIP Fichas.","err")}};
   reader.readAsText(file);
 }
 function clearTestData(){
@@ -2969,7 +3624,10 @@ function init(){
   if(state.config.firebaseAtivo&&fsConfigured()){initFirebase();checkFirestoreSetup(false)}
   if(IS_CATALOG){ui.view="cliente";loadPublicCatalog();
     var params=new URLSearchParams(location.search);var token=params.get("carteira");
-    render();if(token)refreshWallet(token);
+    render();
+    if(token){refreshWallet(token);
+      /* Token da carteira não fica na barra de endereço/histórico. */
+      try{history.replaceState(null,"",location.pathname+location.hash)}catch(e){}}
     return;
   }
   render();
@@ -2994,7 +3652,7 @@ if(typeof module!=="undefined"&&module.exports){
     applyQueuePrep:applyQueuePrep,applyDeliverPrep:applyDeliverPrep,applyRemovePrep:applyRemovePrep,
     applyUndoRedeem:applyUndoRedeem,applyFastRelease:applyFastRelease,applyUndoFast:applyUndoFast,prepQueueAll:prepQueueAll,queuedQty:queuedQty,sortedWalletItems:sortedWalletItems,fastItemMax:fastItemMax,fastSelections:fastSelections,fastQtyChange:fastQtyChange,fastDialogItemsHtml:fastDialogItemsHtml,
     handleFastCode:handleFastCode,fastConfirmRelease:fastConfirmRelease,fastCancel:fastCancel,fastDismiss:fastDismiss,fastQueueDrink:fastQueueDrink,fastPlusOne:fastPlusOne,fastUndo:fastUndo,fastScreenHtml:fastScreenHtml,viewBarman:viewBarman,barmanLookup:barmanLookup,barmanOpenDialog:barmanOpenDialog,beep:beep,unlockAudio:unlockAudio,lastBeep:function(){return _lastBeep},getUi:function(){return ui},
-    getState:function(){return state},setState:function(s){state=s},parseFirebaseConfig:parseFirebaseConfig,fsErr:fsErr,migrateConfig:migrateConfig,normEmail:normEmail,validEmail:validEmail,normalizeUser:normalizeUser,normalizeUsers:normalizeUsers,userDocData:userDocData,validateUserChange:validateUserChange,userProtectionError:userProtectionError,activeAdmins:activeAdmins,viewUsuarios:viewUsuarios,editUser:editUser,saveUser:saveUser,deleteUser:deleteUser,doLogin:doLogin,can:can,sessionUser:sessionUser,fsSerialize:fsSerialize,fsDeserialize:fsDeserialize,loadFsProfile:loadFsProfile,quickBarHtml:quickBarHtml,getFs:function(){return fs},setFs:function(x){Object.assign(fs,x)},DEFAULT_FIREBASE_CONFIG:DEFAULT_FIREBASE_CONFIG,DEFAULT_CATALOG_URL:DEFAULT_CATALOG_URL,VIP_VERSION:VIP_VERSION};
+    getState:function(){return state},setState:function(s){state=s},validateOrderForConfirm:validateOrderForConfirm,aggregateItems:aggregateItems,jsq:jsq,safeImgUrl:safeImgUrl,backupData:backupData,pushDiffFs:pushDiffFs,ordersTable:ordersTable,esc:esc,shadowSetAll:shadowSetAll,logout:logout,parseFirebaseConfig:parseFirebaseConfig,fsErr:fsErr,migrateConfig:migrateConfig,normEmail:normEmail,validEmail:validEmail,normalizeUser:normalizeUser,normalizeUsers:normalizeUsers,userDocData:userDocData,validateUserChange:validateUserChange,userProtectionError:userProtectionError,activeAdmins:activeAdmins,viewUsuarios:viewUsuarios,editUser:editUser,saveUser:saveUser,deleteUser:deleteUser,doLogin:doLogin,can:can,sessionUser:sessionUser,fsSerialize:fsSerialize,fsDeserialize:fsDeserialize,loadFsProfile:loadFsProfile,quickBarHtml:quickBarHtml,getFs:function(){return fs},setFs:function(x){Object.assign(fs,x)},DEFAULT_FIREBASE_CONFIG:DEFAULT_FIREBASE_CONFIG,DEFAULT_CATALOG_URL:DEFAULT_CATALOG_URL,VIP_VERSION:VIP_VERSION};
 }
 if(typeof document!=="undefined")document.addEventListener("DOMContentLoaded",init);
 </script>
